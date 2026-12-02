@@ -7,15 +7,19 @@ import {checkAch} from './achv.js';
 import {Home,PlaySetup,GameRoute,Ladder} from './views1.js';
 import {Puzzles,Academy,Analysis} from './views2.js';
 import {Friends,Profile,Settings,History} from './views3.js';
+import {Trainer,Vision,dueCount} from './views4.js';
 // Sidebar order per spec. `r` = route, `m` = highlighted for these routes too.
-const NAV=[['home','Home','home'],['play','Play','chess'],['friends','Online','globe'],['analysis','Analysis','analysis'],['puzzles','Puzzles','puzzle'],['academy','Academy','academy'],['tournaments','Tournaments','trophy'],['history','History','hist'],['profile','Profile','profile'],['settings','Settings','settings']];
+const GROUPS=[['Play',[['home','Home','home'],['play','Play','chess'],['friends','Online','globe'],['tournaments','Tournaments','trophy']]],
+ ['Learn',[['openings','Openings Coach','book'],['academy','Academy','academy'],['puzzles','Puzzles','puzzle'],['vision','Vision','eye'],['analysis','Analysis','analysis']]],
+ ['You',[['history','History','hist'],['profile','Profile','profile'],['settings','Settings','settings']]]];
+const NAV=GROUPS.flatMap(g=>g[1]);
 const ALIAS={game:'play',ladder:'tournaments'};
-const ROUTES={home:Home,play:PlaySetup,game:GameRoute,ladder:Ladder,tournaments:Ladder,puzzles:Puzzles,academy:Academy,analysis:Analysis,friends:Friends,profile:Profile,settings:Settings,history:History};
+const ROUTES={openings:Trainer,vision:Vision,home:Home,play:PlaySetup,game:GameRoute,ladder:Ladder,tournaments:Ladder,puzzles:Puzzles,academy:Academy,analysis:Analysis,friends:Friends,profile:Profile,settings:Settings,history:History};
 let cleanup=null;
 const S=()=>store.get().settings;
 function applyTheme(){document.documentElement.dataset.theme=S().theme;$('#themeIcon').innerHTML=S().theme==='dark'?I.moon:I.sun;}
 function applySide(){const c=S().sidebar==='compact';$('#app').classList.toggle('compact',c);const b=$('#collapseBtn');b.setAttribute('aria-expanded',String(!c));b.innerHTML=c?I.chevR:I.chevL;b.title=c?'Expand sidebar':'Collapse sidebar';}
-function refreshChrome(){const s=store.get();$('#meName').textContent=s.name;$('#meElo').textContent=s.elo;$('#meXp').textContent=s.xp.toLocaleString();$('#topXp').textContent=s.xp.toLocaleString()+' XP';$('#topElo').textContent=s.elo;
+function refreshChrome(){if(document.querySelector('#nav')&&!window.__navBusy){window.__navBusy=1;const hi=location.hash.replace(/^#\/?/,'').split('/')[0];buildNav();$$('#nav a').forEach(a=>{const on=a.dataset.r===(ALIAS[hi]||hi);a.classList.toggle('on',on);});window.__navBusy=0;}const s=store.get();$('#meName').textContent=s.name;$('#meElo').textContent=s.elo;$('#meXp').textContent=s.xp.toLocaleString();$('#topXp').textContent=s.xp.toLocaleString()+' XP';$('#topElo').textContent=s.elo;
   const un=(s.notes||[]).filter(n=>!n.read).length;const d=$('#bellDot');d.hidden=!un;d.textContent=un>9?'9+':un;$('#sndIcon').innerHTML=s.settings.sound?I.volume:I.mute;}
 function route(){
   if(cleanup){try{cleanup();}catch(e){console.error(e);}cleanup=null;}
@@ -25,7 +29,7 @@ function route(){
   v.classList.toggle('wide',key==='game'||key==='analysis'||key==='puzzles');v.dataset.route=key;
   cleanup=ROUTES[key](v,param)||null;refreshChrome();closeSide();window.scrollTo(0,0);
 }
-function buildNav(){$('#nav').innerHTML=NAV.map(([r,l,i])=>`<a href="#/${r}" data-r="${r}" title="${l}">${I[i]}<span>${l}</span></a>`).join('');}
+function buildNav(){const due=dueCount();$('#nav').innerHTML=GROUPS.map(([g,items])=>`<div class="ng">${g}</div>`+items.map(([r,l,i])=>`<a href="#/${r}" data-r="${r}" title="${l}">${I[i]}<span>${l}</span>${r==='openings'&&due?`<i class="nb">${due}</i>`:''}</a>`).join('')).join('');}
 const openSide=()=>{$('#side').classList.add('open');$('#scrim').classList.add('on');};
 const closeSide=()=>{$('#side').classList.remove('open');$('#scrim').classList.remove('on');};
 function palette(){

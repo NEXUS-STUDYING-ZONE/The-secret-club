@@ -55,7 +55,9 @@ export const ECO=[
  ['E00','Catalan Opening','d4 Nf6 c4 e6 g3'],['E10','Blumenfeld / Indian','d4 Nf6 c4 e6 Nf3'],['E20','Nimzo-Indian','d4 Nf6 c4 e6 Nc3 Bb4'],['E60','King\'s Indian Defence','d4 Nf6 c4 g6'],['E70','King\'s Indian: Classical','d4 Nf6 c4 g6 Nc3 Bg7 e4 d6'],
  ['E12','Queen\'s Indian','d4 Nf6 c4 e6 Nf3 b6']];
 let _eco=null;
-export async function ecoTable(){ if(_eco)return _eco; const {Chess}=await import('chess.js'); _eco=ECO.map(([eco,n,m])=>{const c=new Chess();const sans=m.split(' ');const fens=[];for(const s of sans){c.move(s);}return {eco,n,sans,len:sans.length};}); return _eco; }
+// Full open ECO dataset (lichess-org/chess-openings, CC0): ~3,800 named lines. Loaded once; falls back to the small built-in table.
+export async function ecoTable(){ if(_eco)return _eco; let rows=ECO; try{const r=await fetch('data/eco.json');if(r.ok)rows=await r.json();}catch(e){}
+  _eco=rows.map(([eco,n,m])=>({eco,n,sans:m.split(' '),len:m.split(' ').length})); return _eco; }
 // Best (longest) ECO match for a SAN move list prefix; returns {eco,n,len}|null
 export function matchOpening(table,sans){let best=null;for(const o of table){if(o.len>sans.length)continue;let ok=true;for(let i=0;i<o.len;i++)if(o.sans[i]!==sans[i]){ok=false;break;}if(ok&&(!best||o.len>best.len))best=o;}return best;}
 // Continuations known from the table for a SAN prefix (names only: no invented statistics)

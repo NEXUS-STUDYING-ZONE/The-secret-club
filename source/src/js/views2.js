@@ -15,37 +15,63 @@ const bset=()=>store.get().settings;
 let PZ=null;
 async function loadPuzzles(){if(PZ)return PZ;const r=await fetch('data/puzzles.json');PZ=await r.json();return PZ;}
 /* ---------------- Puzzles ---------------- */
+const BANDS=[['all','All levels',0,99999],['beg','Beginner · <900',0,899],['cas','Casual · 900–1299',900,1299],['int','Intermediate · 1300–1699',1300,1699],['adv','Advanced · 1700–1999',1700,1999],['exp','Expert · 2000+',2000,99999]];
+const THEMES=[['all','Any theme'],['mate1','Mate in 1'],['mate2','Mate in 2'],['mate3','Mate in 3'],['mate4','Mate in 4+'],['mat','Win material'],['promo','Promotion']];
+const themeOk=(p,k)=>k==='all'||(k==='mate1'&&p.t==='mateIn1')||(k==='mate2'&&p.t==='mateIn2')||(k==='mate3'&&p.t==='mateIn3')||(k==='mate4'&&/^mateIn([4-9])/.test(p.t))||(k==='mat'&&p.t==='winMaterial')||(k==='promo'&&p.t==='promotion');
 export function Puzzles(root,param){
   let board,cur=null,idx=0,failed=false,hinted=false,done=false,destroyed=false,all=[];
-  root.innerHTML=`<div class="ph"><div><h2>Puzzles</h2><p>Engine-verified tactics. Every puzzle has exactly one winning idea.</p></div></div>
+  let mode=param==='daily'?'daily':'rated',band='all',theme='all',pos=0,pool=[];const R={on:false,end:0,score:0,strikes:0,len:180,t:null};
+  const s=store.get();
+  root.innerHTML=`<div class="ph"><div><h2>Puzzles</h2><p>Engine-verified tactics. Pick a mode, a level and a theme — or race the clock in Puzzle Rush.</p></div><div class="seg" id="pm" style="margin-inline-start:auto">${[['rated','Rated'],['level','By level'],['rush','Rush'],['daily','Daily']].map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}">${l}</button>`).join('')}</div></div>
+  <div class="pzbar card pad" id="pzbar"></div>
   <div class="game"><div class="boardcol"><div class="bwrap" style="grid-template-columns:1fr"><div id="bd" data-board="${bset().board}"></div></div></div>
-  <div class="panel"><div class="card pad"><div class="kv" style="grid-template-columns:1fr 1fr"><div><small class="lbl">Puzzle rating</small><b id="prat">…</b></div><div><small class="lbl">Streak</small><b id="pstr">0</b></div></div></div>
+  <div class="panel"><div class="card pad"><div class="kv" style="grid-template-columns:1fr 1fr 1fr"><div><small class="lbl">Puzzle rating</small><b id="prat">…</b></div><div><small class="lbl">Streak</small><b id="pstr">0</b></div><div><small class="lbl" id="pxl">Solved</small><b id="pxv">${s.puzzlesSolved}</b></div></div></div>
   <div class="card status" id="pst">Loading puzzles…</div>
   <div class="card pad" id="pinfo" style="color:var(--tx2);font-size:13px"></div>
   <div class="ctl" style="grid-template-columns:1fr 1fr"><button class="btn" id="pHint">${I.bulb.replace('<svg','<svg width="16" height="16"')} Hint</button><button class="btn" id="pSol">Show solution</button></div>
-  <button class="btn pri" id="pNext" style="padding:13px" disabled>Next puzzle</button></div></div>`;
-  const s=store.get();
-  function setSt(t){$('#pst',root).innerHTML=t;}
-  function upd(){$('#prat',root).textContent=s.puzzleRating;$('#pstr',root).textContent=s.streak;}
-  function pick(){const un=all.filter(p=>!s.solved[p.id]);const pool=un.length?un:all;let best=null,bd=1e9;for(const p of pool){const d=Math.abs(p.r-s.puzzleRating)+Math.random()*160;if(d<bd){bd=d;best=p;}}return best;}
+  <div class="ctl" style="grid-template-columns:1fr 1fr"><button class="btn" id="pPrev">${I.chevL.replace('<svg','<svg width="16" height="16"')} Previous</button><button class="btn pri" id="pNext" disabled>Next puzzle</button></div></div></div>`;
+  const setSt=t=>{$('#pst',root).innerHTML=t;};
+  const upd=()=>{$('#prat',root).textContent=s.puzzleRating;$('#pstr',root).textContent=s.streak;if(mode==='rush'){$('#pxl',root).textContent='Rush score';$('#pxv',root).textContent=R.score;}else{$('#pxl',root).textContent='Solved';$('#pxv',root).textContent=s.puzzlesSolved;}};
+  function buildPool(){pool=all.filter(p=>p.r>=BANDS.find(b=>b[0]===band)[2]&&p.r<=BANDS.find(b=>b[0]===band)[3]&&themeOk(p,theme)).sort((a,b)=>a.r-b.r||a.id-b.id);}
+  function bar(){const bd=$('#pzbar',root);
+    if(mode==='rush'){const sc=s.rush;bd.innerHTML=`<div class="rushbar"><div class="rt" id="rt">${R.on?fmt(Math.max(0,(R.end-Date.now())/1000)):fmt(R.len)}</div><div class="rs">${[0,1,2].map(i=>`<span class="x ${i<R.strikes?'on':''}">✕</span>`).join('')}</div><div class="rpills"><button class="btn sm ${R.len===180?'on':''}" data-l="180" ${R.on?'disabled':''}>3 min</button><button class="btn sm ${R.len===300?'on':''}" data-l="300" ${R.on?'disabled':''}>5 min</button></div><button class="btn gold" id="rgo">${R.on?'Stop':'Start Rush'}</button><span class="lbl">Best: 3 min ${sc.best3} · 5 min ${sc.best5}</span></div>`;
+      $$('[data-l]',bd).forEach(b=>b.onclick=()=>{R.len=+b.dataset.l;bar();});$('#rgo',bd).onclick=()=>R.on?endRush():startRush();return;}
+    if(mode==='level'){bd.innerHTML=`<div class="lvlbar"><div class="pills" id="pb">${BANDS.map(([k,l])=>`<button data-b="${k}" class="${band===k?'on':''}">${l}</button>`).join('')}</div><div class="pills" id="pt">${THEMES.map(([k,l])=>`<button data-t="${k}" class="${theme===k?'on':''}">${l}</button>`).join('')}</div><div class="lvln"><span class="lbl">${pool.length} puzzles</span><span class="lbl" id="pn"></span></div></div>`;
+      $$('#pb button',bd).forEach(b=>b.onclick=()=>{band=b.dataset.b;pos=0;buildPool();bar();loadAt();});$$('#pt button',bd).forEach(b=>b.onclick=()=>{theme=b.dataset.t;pos=0;buildPool();bar();loadAt();});return;}
+    bd.innerHTML=mode==='daily'?`<span class="lbl">Today's puzzle is the same for everyone and changes at midnight.</span>`:`<span class="lbl">Adaptive: puzzles are picked near your puzzle rating. Switch to “By level” to choose the difficulty yourself.</span>`;}
+  const fmt=sec=>Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0');
+  function pick(){const un=all.filter(p=>!s.solved[p.id]);const pl=un.length?un:all;let best=null,bd=1e9;for(const p of pl){const d=Math.abs(p.r-s.puzzleRating)+Math.random()*160;if(d<bd){bd=d;best=p;}}return best;}
+  function loadAt(){if(!pool.length){setSt('No puzzles match this filter yet.');$('#pn',root)&&($('#pn',root).textContent='');return;}pos=(pos+pool.length)%pool.length;load(pool[pos]);const pn=$('#pn',root);if(pn)pn.textContent=`#${pos+1} / ${pool.length}`;}
+  function nextPuzzle(){if(mode==='rated')load(pick());else if(mode==='level'){pos++;loadAt();}else if(mode==='rush'){const srt=[...all].sort((a,b)=>a.r-b.r);const w=Math.min(srt.length-1,Math.floor(R.score*7));const lo=Math.max(0,w-12),hi=Math.min(srt.length,w+14);load(srt[lo+Math.floor(Math.random()*(hi-lo))]);}else load(pick());}
   function load(p){cur=p;idx=0;failed=false;hinted=false;done=false;$('#pNext',root).disabled=true;
-    const c=new Chess(p.pre);board.load(p.pre);board.setOrientation(p.c);$('#pinfo',root).innerHTML=`Rating ${p.r} · ${p.t==='winMaterial'?'Win material':p.t.replace('mateIn','Mate in ')}`;
+    const c=new Chess(p.pre);board.load(p.pre);board.setOrientation(p.c);$('#pinfo',root).innerHTML=`Rating ${p.r} · ${p.t==='winMaterial'?'Win material':p.t==='promotion'?'Promotion':p.t.replace('mateIn','Mate in ')}`;
     setSt('Watch the opponent…');
-    setTimeout(()=>{if(destroyed)return;const m=c.move({from:p.lm.slice(0,2),to:p.lm.slice(2,4),promotion:p.lm[4]});board.setPosition(c,{from:m.from,to:m.to},true);sfx.move();setSt(`<b>Your move</b> — find the best ${p.c==='w'?'White':'Black'} move`);},500);}
+    setTimeout(()=>{if(destroyed||cur!==p)return;const m=c.move({from:p.lm.slice(0,2),to:p.lm.slice(2,4),promotion:p.lm[4]});board.setPosition(c,{from:m.from,to:m.to},true);sfx.forMove(m,c);setSt(`<b>Your move</b> — find the best ${p.c==='w'?'White':'Black'} move`);},500);}
   function onMove(m){if(done)return;const c=board.chess;const u=m.from+m.to+(m.promotion||'');const exp=cur.sol[idx];
     const mv=c.move(m);let ok=u===exp;if(!ok){ if(cur.t!=='winMaterial'&&c.isCheckmate())ok=true; }
-    if(!ok){c.undo();board.setPosition(c,board.last,false);sfx.bad();if(!failed){failed=true;rate(false);}setSt('<b style="color:var(--bad)">Not the move.</b> Try again, or view the solution.');return;}
-    board.setPosition(c,{from:mv.from,to:mv.to},true);sfx.forMove(mv,c);idx++;
+    if(!ok){c.undo();board.setPosition(c,board.last,false);sfx.bad();
+      if(mode==='rush'){R.strikes++;bar();if(R.strikes>=3){setSt('<b style="color:var(--bad)">Three strikes.</b>');return endRush();}setSt('<b style="color:var(--bad)">Strike '+R.strikes+'</b> — next puzzle');done=true;setTimeout(()=>{if(!destroyed&&R.on)nextPuzzle();},650);return;}
+      if(!failed){failed=true;rate(false);}setSt('<b style="color:var(--bad)">Not the move.</b> Try again, or view the solution.');return;}
+    board.setPosition(c,{from:mv.from,to:mv.to},!m.dropped);sfx.forMove(mv,c);idx++;
     if(idx>=cur.sol.length||c.isCheckmate()){return solved();}
     const r=cur.sol[idx];setTimeout(()=>{if(destroyed)return;const m2=c.move({from:r.slice(0,2),to:r.slice(2,4),promotion:r[4]});board.setPosition(c,{from:m2.from,to:m2.to},true);sfx.forMove(m2,c);idx++;if(idx>=cur.sol.length)return solved();setSt('<b style="color:var(--good)">Correct!</b> Keep going…');},450);}
-  function solved(){done=true;sfx.ok();if(!failed){rate(true);}setSt(failed?'<b>Solved</b> (no rating gain after a miss)':'<b style="color:var(--good)">Puzzle solved!</b>');s.solved[cur.id]=1;if(!hinted||true){s.puzzlesSolved++;s.xp+=failed?3:10;}store.save();upd();$('#pNext',root).disabled=false;}
+  function solved(){done=true;sfx.ok();
+    if(mode==='rush'){R.score++;upd();setSt('<b style="color:var(--good)">Solved +1</b>');setTimeout(()=>{if(!destroyed&&R.on)nextPuzzle();},500);return;}
+    if(!failed){rate(true);}setSt(failed?'<b>Solved</b> (no rating gain after a miss)':'<b style="color:var(--good)">Puzzle solved!</b>');s.solved[cur.id]=1;s.puzzlesSolved++;s.xp+=failed?3:10;store.save();upd();$('#pNext',root).disabled=false;}
   function rate(win){if(cur._rated)return;cur._rated=true;const ch=eloUpdate(s.puzzleRating,cur.r,win?1:0,32);s.puzzleRating=Math.max(400,s.puzzleRating+ch);if(win){s.streak++;s.bestStreak=Math.max(s.bestStreak,s.streak);}else s.streak=0;store.save();upd();}
-  board=new Board($('#bd',root),{orientation:'w',highlight:bset().highlight,legalDots:bset().dots,animate:bset().animate,canMove:c=>!done&&cur&&idx%2===0&&c.turn()===cur.c,onMove});
-  $('#pHint',root).onclick=()=>{if(!cur||done)return;hinted=true;if(!failed){failed=true;rate(false);}board.setHint([cur.sol[idx].slice(0,2)]);};
-  $('#pSol',root).onclick=()=>{if(!cur||done)return;if(!failed){failed=true;rate(false);}const c=board.chess;const u=cur.sol[idx];board.setArrows([{from:u.slice(0,2),to:u.slice(2,4),color:'#37d67a'}]);setSt('Solution: <b>'+c.moves({verbose:true}).find(m=>m.from+m.to+(m.promotion||'')===u).san+'</b>');};
-  $('#pNext',root).onclick=()=>load(pick());
-  loadPuzzles().then(p=>{if(destroyed)return;all=p;upd();if(param==='daily'){const d=new Date();const k=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);load(all[k%all.length]);}else load(pick());}).catch(()=>setSt('Could not load puzzles.'));
-  return()=>{destroyed=true;board.destroy();};
+  function startRush(){R.on=true;R.score=0;R.strikes=0;R.end=Date.now()+R.len*1000;bar();upd();sfx.play('start');nextPuzzle();R.t=setInterval(()=>{const left=(R.end-Date.now())/1000;const rt=$('#rt',root);if(rt)rt.textContent=fmt(Math.max(0,left));if(left<=0)endRush();},250);}
+  function endRush(){if(!R.on)return;R.on=false;clearInterval(R.t);done=true;const key=R.len===180?'best3':'best5';const nb=R.score>s.rush[key];if(nb){s.rush[key]=R.score;store.save();}bar();upd();setSt(`<b>Rush over:</b> ${R.score} solved${nb?' — new best!':''}`);sfx.play(nb?'achievement':'notify');}
+  board=new Board($('#bd',root),{orientation:'w',highlight:bset().highlight,legalDots:bset().dots,animate:bset().animate,canMove:c=>!done&&cur&&idx%2===0&&c.turn()===cur.c&&(mode!=='rush'||R.on),onMove});
+  $('#pHint',root).onclick=()=>{if(!cur||done)return;hinted=true;if(mode!=='rush'&&!failed){failed=true;rate(false);}board.setHint([cur.sol[idx].slice(0,2)]);};
+  $('#pSol',root).onclick=()=>{if(!cur||done||mode==='rush')return;if(!failed){failed=true;rate(false);}const c=board.chess;const u=cur.sol[idx];board.setArrows([{from:u.slice(0,2),to:u.slice(2,4),color:'#37d67a'}]);setSt('Solution: <b>'+c.moves({verbose:true}).find(m=>m.from+m.to+(m.promotion||'')===u).san+'</b>');};
+  $('#pNext',root).onclick=()=>nextPuzzle();
+  $('#pPrev',root).onclick=()=>{if(mode==='level'){pos--;loadAt();}else toast('Previous is available in “By level” mode');};
+  $$('#pm button',root).forEach(b=>b.onclick=()=>{if(R.on)endRush();mode=b.dataset.m;$$('#pm button',root).forEach(x=>x.classList.toggle('on',x===b));done=false;buildPool();bar();upd();
+    if(mode==='rush'){{const e=new Chess();e.clear();board.setPosition(e,null,false);}done=true;setSt('Press <b>Start Rush</b>. Three strikes and you are out.');$('#pinfo',root).textContent='';}
+    else if(mode==='level'){pos=0;loadAt();}else if(mode==='daily')loadDaily();else load(pick());});
+  function loadDaily(){const d=new Date();const k=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);load(all[k%all.length]);}
+  loadPuzzles().then(p=>{if(destroyed)return;all=p;buildPool();bar();upd();if(mode==='daily')loadDaily();else load(pick());}).catch(()=>setSt('Could not load puzzles.'));
+  return()=>{destroyed=true;clearInterval(R.t);board.destroy();};
 }
 /* ---------------- Academy ---------------- */
 export function Academy(root,param){

@@ -1,5 +1,6 @@
 import {store,rankOf,xpLevel} from './store.js';
 import {BOTS,TIMES,ACHIEVEMENTS} from './data.js';
+import {dueCount} from './views4.js';
 import {$,$$,h,I,toast,modal,botAvatar,rankBadge,trophySvg,ago,esc} from './ui.js';
 import {GameScreen} from './game.js';
 let pending=null;
@@ -25,7 +26,7 @@ export function Home(root){
     ${recent.length?recent.map(g=>`<div class="grow" data-g="${g.id}"><div class="res ${g.myRes===1?'w':g.myRes===0?'l':'d'}"><i>${g.myRes===1?'W':g.myRes===0?'L':'½'}</i>${g.myRes===1?'Win':g.myRes===0?'Loss':'Draw'}</div><span style="flex:1">${esc(g.opp)}</span><span>${g.res.replace('1/2-1/2','½ - ½').replace('-',' - ')}</span><span class="ago">${ago(g.t)}</span></div>`).join(''):`<div class="empty">No games yet. Play your first game and it shows up here.</div>`}</section>
   <section class="card tour"><div class="bgi" style="background-image:url(assets/img/ui/trophy.webp)"></div><div class="tc"><div class="card-h">${I.trophy}<h3>Bot Ladder Tournament</h3><a class="more" href="#/tournaments">View All ${A()}</a></div>
     <b class="tn">${s.ladder>=BOTS.length?'Champion of NEXUS':'Next: '+ladderNext.name+' ('+ladderNext.elo+')'}</b><p>Defeat all eight bots in order. ${s.ladder}/${BOTS.length} cleared.</p><div class="bar"><i style="width:${s.ladder/BOTS.length*100}%"></i></div><button class="btn gold sm" id="ladGo">${s.ladder>=BOTS.length?'Replay ladder':'Challenge now'} ${A()}</button></div></section>
-  <section class="card acad2"><div class="bgi" style="background-image:url(assets/img/ui/academy.webp)"></div><div class="tc">${I.academy.replace('<svg','<svg class="aic"')}<b>Chess Academy</b><span>Learn. Improve. Master.</span><a class="btn sm" href="#/academy">Start Learning ${A()}</a></div></section>
+  <section class="card acad2"><div class="bgi" style="background-image:url(assets/img/ui/academy.webp)"></div><div class="tc">${I.academy.replace('<svg','<svg class="aic"')}<b>Chess Academy</b><span>Learn. Improve. Master.</span><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="#/academy">Start Learning ${A()}</a><a class="btn sm gold" href="#/openings">مدرب الافتتاحيات${dueCount()?' · '+dueCount():''}</a></div></div></section>
   <a class="card wide3 dp" href="#/puzzles/daily"><div class="bgi" style="background-image:url(assets/img/ui/puzzle.webp)"></div><div class="tc">${I.puzzle}<div><b>Daily Puzzle</b><span>Solve today’s puzzle · rating ${s.puzzleRating}</span></div></div></a>
   <a class="card wide3 ac" href="#/profile"><div class="bgi" style="background-image:url(assets/img/ui/achv.webp)"></div><div class="tc">${I.medal}<div><b>Achievements</b><span>${unlocked} of ${ACHIEVEMENTS.length} unlocked</span></div></div></a>
   <a class="card wide3 st" href="#/profile"><div class="bgi" style="background-image:url(assets/img/ui/stats.webp)"></div><div class="tc">${I.analysis}<div><b>Your Stats</b><span>${rank} · ELO ${s.elo} · ${total} games</span></div><svg class="spark" viewBox="0 0 200 50" preserveAspectRatio="none"><polyline points="${spark}" fill="none" stroke="var(--gold)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg></div></a>

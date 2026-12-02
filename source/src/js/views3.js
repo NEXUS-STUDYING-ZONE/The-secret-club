@@ -3,6 +3,7 @@ import {store,rankOf,xpLevel} from './store.js';
 import {TIMES,ACHIEVEMENTS} from './data.js';
 import {Chess} from 'chess.js';
 import {Board,ANIM} from './board.js';
+import {BOARDS,PIECE_SETS,pieceDir} from './themes.js';
 import {SOUND_DEFS,CATS,sfx} from './sound.js';
 import {enginePanel} from './panels.js';
 import {downloadText} from './game.js';
@@ -88,8 +89,8 @@ export function Settings(root){
   root.innerHTML=`<div class="ph"><div><h2>Settings</h2><p>Make NEXUS yours. Changes apply immediately and are saved on this device.</p></div></div>
   <div class="setgrid">
    <div class="card pad"><h3>Board &amp; pieces</h3><div class="miniboard" id="mb" data-board="${st.board}"></div>
-    <div class="lbl" style="margin:12px 0 6px">Board theme</div><div class="sw" id="sw">${['obsidian','marble','classic','ice','emerald','royal','midnight'].map(b=>`<button data-b="${b}" data-board="${b}" class="${st.board===b?'on':''}" title="${b}"></button>`).join('')}</div>
-    <div class="lbl" style="margin:14px 0 6px">Piece style</div><div class="pills" id="pc">${[['cburnett','Classic'],['merida','Merida']].map(([k,l])=>`<button data-p="${k}" class="${st.pieces===k?'on':''}">${l}</button>`).join('')}</div>
+    <div class="lbl" style="margin:12px 0 6px">Board theme · ${BOARDS.length}</div><div class="sw big" id="sw">${BOARDS.map(b=>`<button data-b="${b.id}" data-board="${b.id}" class="${st.board===b.id?'on':''}" title="${b.name}"><span>${b.name}</span></button>`).join('')}</div>
+    <div class="lbl" style="margin:14px 0 6px">Piece style · ${PIECE_SETS.length}</div><div class="pgrid" id="pc">${PIECE_SETS.map(p=>`<button data-p="${p.id}" class="${st.pieces===p.id?'on':''}" title="${p.name} · ${p.lic}"><img alt="" src="assets/${pieceDir(p.id)}/wn.svg"><img alt="" src="assets/${pieceDir(p.id)}/bq.svg"><span>${p.name}</span></button>`).join('')}</div>
     <div style="margin-top:12px">${tog('coords','Show coordinates')}${tog('highlight','Highlight last move')}${tog('dots','Show legal moves')}${tog('autoQueen','Auto-queen promotions')}${tog('confirmResign','Confirm resign')}</div></div>
    <div class="card pad"><h3>Animation</h3><div class="pills" id="an">${Object.entries(ANIM).map(([k,v])=>`<button data-a="${k}" class="${st.anim===k?'on':''}" title="${v.hint}">${v.label}</button>`).join('')}</div>
     <p class="note2" id="anh">${ANIM[st.anim].hint}</p>${tog('animate','Animate pieces')}${tog('effects','Capture &amp; check effects')}

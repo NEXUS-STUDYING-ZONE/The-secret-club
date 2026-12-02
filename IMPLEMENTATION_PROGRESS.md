@@ -31,3 +31,18 @@ Extended: `js/ui.js`, `js/data.js`, `js/engine.js`, `js/views1.js` (Home), `js/v
 
 ## Continue
 Ideas next: Lc0 via a hosted weights file, tournament brackets between bots, spectator/chat for P2P, per-piece-style CSS filters, more ECO lines.
+
+
+---
+## Round 2 (this update)
+- **Wooden sounds**: piece moves/captures are synthesised wood "knocks" (modal resonators + body thump, pitch randomised per move); soft bell tones replace the old beeps. Capture = heavier double knock.
+- **Wooden capture animation**: the captured piece tips over and falls off like a wooden piece (+ landing squash on the capturing piece, subtle board shake in Dynamic).
+- **26 board themes** (colour, wood grain: Walnut/Dark/Light/Burled, Marble, Stone, Metal, Glass, Neon, Newspaper, Parchment…) and **15 open-licensed piece sets** with live previews in Settings. Chess.com's own themes/pieces are proprietary and cannot be copied; these are our own colourways + open artwork.
+- **Opening Coach** (`#/openings`) — like a Lichess/Chessable-style trainer: 17 openings / 25 curated lines for White and Black, coach notes in **Arabic (default) or English**, auto-generated explanations for every other move from the real position, optional speech (Web Speech API; needs a device voice), Learn mode (step/auto-play), Practice mode (play your side from memory, hints, mistakes shown with the right move), **saving + spaced repetition** (boxes 1/3/7/14/30/60 days, due counter on the sidebar and homepage), review queue, and **your own custom lines**.
+- **Opening data**: full CC0 ECO dataset (~3,865 named lines) powers Book moves and the Opening Explorer.
+- **Puzzles**: modes Rated / By level (5 bands) / Rush (3 or 5 min, 3 strikes) / Daily, theme filters, previous/next navigation, engine-verified puzzles (see data/puzzles.json) (generator still running when this was written; run `node tools/gen_puzzles.mjs <seed> <minutes> out.json` to add more).
+- **Vision** coordinate trainer (`#/vision`), saved best score.
+- **Sidebar reorganised** into Play / Learn / You groups.
+
+## Credits
+Pieces: cburnett (GPLv2+), Merida (GPLv2+), Chessnut (Apache-2.0), Letter / Pirouetti / Pixel (AGPLv3+), Shapes (CC BY-SA 4.0), Rhos (CC0), Fantasy / Spatial / Celtic (MIT), Kiwen Suwi / Totoy / Papercut (CC BY 4.0), MP Chess (GPLv3+) — from lichess-org/lila. Openings: lichess-org/chess-openings (CC0).

@@ -3,8 +3,8 @@ import {store,pieceUrl} from './store.js';
 const FILES='abcdefgh';
 export const PIECE_URL=(c,t)=>pieceUrl(c,t);
 export const ANIM={
-  smooth:{label:'Smooth',dur:230,ease:'cubic-bezier(.22,.8,.3,1)',capture:'fade',check:true,hint:'Gentle glide'},
-  dynamic:{label:'Dynamic',dur:320,ease:'cubic-bezier(.34,1.45,.5,1)',capture:'pop',check:true,hint:'Springy with capture impact'},
+  smooth:{label:'Smooth',dur:230,ease:'cubic-bezier(.22,.8,.3,1)',capture:'wood',check:true,hint:'Gentle glide, captured piece tips over like a wooden one'},
+  dynamic:{label:'Dynamic',dur:320,ease:'cubic-bezier(.34,1.45,.5,1)',capture:'wood',check:true,hint:'Springy, with a wooden capture impact'},
   classic:{label:'Classic',dur:130,ease:'ease-out',capture:'none',check:false,hint:'Quick and traditional'},
   minimal:{label:'Minimal',dur:0,ease:'linear',capture:'none',check:false,hint:'Instant, no effects'}};
 export class Board{
@@ -41,17 +41,17 @@ export class Board{
       const d=document.createElement('div');d.className='pc';d.dataset.sq=sq;d.dataset.p=p.color+p.type;const {x,y}=this.pos(sq);d.style.transform=`translate(${x*100}%,${y*100}%)`;d.style.backgroundImage=`url(${PIECE_URL(p.color,p.type)})`;this.pcL.appendChild(d);els[sq]=d;}
     if(animate&&A.dur>0&&this.last&&this.last.from&&Object.keys(prev).length){
       const mover=(from,to)=>{const d=els[to];if(!d||from===to)return;const a=this.pos(from),z=this.pos(to);d.style.zIndex=3;
-        const an=d.animate([{transform:`translate(${a.x*100}%,${a.y*100}%)`},{transform:`translate(${z.x*100}%,${z.y*100}%)`}],{duration:A.dur,easing:A.ease});an.onfinish=()=>{d.style.zIndex='';};};
+        const an=d.animate([{transform:`translate(${a.x*100}%,${a.y*100}%)`},{transform:`translate(${z.x*100}%,${z.y*100}%)`}],{duration:A.dur,easing:A.ease});an.onfinish=()=>{d.style.zIndex='';if(A.fx&&A.dur>150){const T=`translate(${z.x*100}%,${z.y*100}%)`;d.animate([{transform:`${T} scale(1.07,.93)`},{transform:`${T} scale(1)`}],{duration:110,easing:'ease-out'});}};};
       mover(this.last.from,this.last.to);
       const mp=prev[this.last.from];
       if(mp&&mp[1]==='k'&&Math.abs(FILES.indexOf(this.last.to[0])-FILES.indexOf(this.last.from[0]))===2){const rk=this.last.to[1],kside=this.last.to[0]==='g';mover((kside?'h':'a')+rk,(kside?'f':'d')+rk);}
       // capture ghosts: any piece that existed before, is gone now, and wasn't the mover
       for(const sq in prev){if(sq===this.last.from)continue;if(prev[sq]!==map[sq]&&(!map[sq]||map[sq]!==prev[sq])){const wasCaptured=!map[sq]||prev[sq][0]!==map[sq][0];if(!wasCaptured)continue;
         if(map[sq]&&sq!==this.last.to)continue;const g=document.createElement('div');g.className='pc ghost';const {x,y}=this.pos(sq);g.style.transform=`translate(${x*100}%,${y*100}%)`;g.style.backgroundImage=`url(${PIECE_URL(prev[sq][0],prev[sq][1])})`;g.style.zIndex=1;this.pcL.appendChild(g);
-        const frames=A.capture==='pop'&&A.fx?[{opacity:1,transform:`translate(${x*100}%,${y*100}%) scale(1)`},{opacity:.8,transform:`translate(${x*100}%,${y*100}%) scale(1.35) rotate(8deg)`,offset:.35},{opacity:0,transform:`translate(${x*100}%,${y*100}%) scale(.4) rotate(-20deg)`}]
-          :[{opacity:1,transform:`translate(${x*100}%,${y*100}%) scale(1)`},{opacity:0,transform:`translate(${x*100}%,${y*100}%) scale(.8)`}];
-        const an=g.animate(frames,{duration:A.capture==='none'?Math.min(120,A.dur):A.dur+80,easing:'ease-out',delay:A.dur*.55});an.onfinish=()=>g.remove();g.style.opacity=0;setTimeout(()=>g.remove(),A.dur*2+300);
-        if(A.capture==='pop'&&A.fx){const t=this.last.to;this.el.classList.remove('shake');void this.el.offsetWidth;this.el.classList.add('shake');setTimeout(()=>this.el.classList.remove('shake'),260);}}}
+        const tip=x<4?-1:1;const T=`translate(${x*100}%,${y*100}%)`;const frames=A.capture==='wood'&&A.fx?[{opacity:1,transform:`${T} rotate(0) scale(1)`},{opacity:1,transform:`translate(${x*100+tip*14}%,${y*100-6}%) rotate(${tip*28}deg) scale(1.02)`,offset:.3},{opacity:.9,transform:`translate(${x*100+tip*34}%,${y*100+22}%) rotate(${tip*82}deg) scale(.92)`,offset:.65},{opacity:0,transform:`translate(${x*100+tip*46}%,${y*100+40}%) rotate(${tip*96}deg) scale(.7)`}]
+          :[{opacity:1,transform:`${T} scale(1)`},{opacity:0,transform:`${T} scale(.8)`}];
+        const an=g.animate(frames,{duration:A.capture==='none'?Math.min(120,A.dur):A.dur+(A.capture==='wood'?260:80),easing:'cubic-bezier(.3,.1,.5,1)',delay:A.dur*.5});an.onfinish=()=>g.remove();g.style.opacity=0;setTimeout(()=>g.remove(),A.dur*2+300);
+        if(A.capture==='wood'&&A.fx){const t=this.last.to;this.el.classList.remove('shake');void this.el.offsetWidth;this.el.classList.add('shake');setTimeout(()=>this.el.classList.remove('shake'),260);}}}
     }
     this._prevMap=map; this.drawHL(); this.drawArrows(); this.drawThreat(); this.drawBadge();
   }

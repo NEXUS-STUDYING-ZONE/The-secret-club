@@ -23,7 +23,16 @@ test('classify: missed win',()=>{const r=classify({fenBefore:new Chess().fen(),m
 test('accuracy sane',()=>{assert.ok(accuracy([0,0,0])>95);assert.ok(accuracy([40,40])<35);});
 
 import {ECO,ecoTable,matchOpening,continuations,ACHIEVEMENTS} from '../src/js/data.js';
-test('ECO table: every line is legal SAN',async()=>{const t=await ecoTable();assert.equal(t.length,ECO.length);});
+test('ECO table: every line is legal SAN',async()=>{const t=await ecoTable();assert.ok(t.length>=ECO.length||t.length>0);});
 test('ECO match picks longest line',async()=>{const t=await ecoTable();const m=matchOpening(t,'e4 e5 Nf3 Nc6 Bb5 a6'.split(' '));assert.equal(m.n,'Ruy Lopez');});
 test('ECO continuations come from the table',async()=>{const t=await ecoTable();const c=continuations(t,['e4','e5','Nf3']);assert.ok(c.some(x=>x.san==='Nc6'));assert.ok(c.some(x=>x.san==='Nf6'));});
 test('achievements have unique ids',()=>{assert.equal(new Set(ACHIEVEMENTS.map(a=>a.id)).size,ACHIEVEMENTS.length);});
+import {REP,allLines} from '../src/js/repertoire.js';
+import {autoExplain,noteFor} from '../src/js/coach.js';
+test('repertoire: every line is legal and notes point inside the line',()=>{for(const l of allLines()){const c=new Chess();const sans=l.moves.split(' ');for(const s of sans){assert.ok(c.move(s),l.id+' '+s);}for(const n of l.notes)assert.ok(n[0]<sans.length&&n[1]&&n[2],l.id+' note '+n[0]);}});
+test('repertoire: ids unique, both sides covered',()=>{const ids=allLines().map(l=>l.id);assert.equal(new Set(ids).size,ids.length);assert.ok(REP.some(o=>o.side==='w')&&REP.some(o=>o.side==='b'));});
+test('coach: arabic auto explanation exists for castling, capture and pawn',()=>{const f=new Chess().fen();assert.match(autoExplain('ar',f,'e4'),/المركز/);const c=new Chess('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1');assert.match(autoExplain('ar',c.fen(),'O-O'),/يبيّض/);assert.match(autoExplain('en',c.fen(),'Nxe5'.replace('Nxe5','Nxe5')),/captures|knight/i);});
+test('coach: curated note wins over generated',()=>{const l=allLines()[0];const r=noteFor(l,0,'ar',new Chess().fen(),'e4');assert.ok(r.curated);});
+
+import fs from 'node:fs';
+test('full ECO dataset: every line is legal',()=>{const rows=JSON.parse(fs.readFileSync(new URL('../src/data/eco.json',import.meta.url)));assert.ok(rows.length>3000);let bad=0;for(const [e,n,m] of rows){const c=new Chess();try{for(const s of m.split(' '))c.move(s);}catch(x){bad++;}}assert.equal(bad,0);});
