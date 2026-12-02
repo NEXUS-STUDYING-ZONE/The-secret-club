@@ -1,14 +1,19 @@
 // Stockfish.js (lite, single-thread WASM) in a Web Worker, UCI over postMessage.
+import {store} from './store.js';
 let _eng=null;
+// Registry of engines that are actually shipped and operational in this build. Only these are shown in the UI.
+export const ENGINES=[{id:'stockfish',name:'Stockfish 19 (lite)',kind:'NNUE',desc:'Default engine, WebAssembly, single-thread.',options:{depth:[1,30],movetime:[100,10000],multipv:[1,5],hash:[16,256],threads:[1,1]}}];
+export const engineCfg=()=>store.get().engine;
 export function getEngine(){return _eng||(_eng=new Engine());}
 class Engine{
   constructor(){this.w=null;this.listeners=new Set();this.ready=null;this.busy=null;this.start();}
   start(){
     this.w=new Worker('assets/stockfish-19-lite-single.js');
     this.w.onmessage=e=>{const l=typeof e.data==='string'?e.data:'';for(const f of [...this.listeners])f(l);};
-    this.ready=new Promise(res=>{const f=l=>{if(l==='uciok'){this.listeners.delete(f);this.send('setoption name Hash value 32');this.send('isready');const g=m=>{if(m==='readyok'){this.listeners.delete(g);res();}};this.listeners.add(g);}};this.listeners.add(f);this.send('uci');});
+    this.ready=new Promise(res=>{const f=l=>{if(l==='uciok'){this.listeners.delete(f);this.send('setoption name Hash value '+engineCfg().hash);this.send('isready');const g=m=>{if(m==='readyok'){this.listeners.delete(g);res();}};this.listeners.add(g);}};this.listeners.add(f);this.send('uci');});
   }
   send(c){this.w.postMessage(c);}
+  async setHash(mb){await this.ready;await this.stop();this.send('setoption name Hash value '+mb);}
   async newGame(){await this.ready;await this.stop();this.send('ucinewgame');}
   async stop(){if(this.busy){this.send('stop');try{await this.busy;}catch(e){}}}
   // opts: fen, movetime, depth, multipv, elo (null = full strength), skill

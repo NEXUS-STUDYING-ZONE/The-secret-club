@@ -1,5 +1,5 @@
 import {store,rankOf,xpLevel} from './store.js';
-import {BOTS,TIMES} from './data.js';
+import {BOTS,TIMES,ACHIEVEMENTS} from './data.js';
 import {$,$$,h,I,toast,modal,botAvatar,rankBadge,trophySvg,ago,esc} from './ui.js';
 import {GameScreen} from './game.js';
 let pending=null;
@@ -7,33 +7,35 @@ export const startGame=cfg=>{pending=cfg;location.hash='#/game';};
 const bgPos=['92% 72%/430%','17% 58%/330%','84% 56%/330%'];
 export function Home(root){
   const s=store.get();const rank=rankOf(s.elo);const total=s.wins+s.losses+s.draws;const wr=total?Math.round(s.wins/total*100):0;
-  const recent=s.games.slice(0,3);
-  const ladderNext=BOTS[Math.min(s.ladder,BOTS.length-1)];
+  const recent=s.games.slice(0,4);const ladderNext=BOTS[Math.min(s.ladder,BOTS.length-1)];
   const near=[...BOTS].sort((a,b)=>Math.abs(a.elo-s.elo)-Math.abs(b.elo-s.elo)).slice(0,5).sort((a,b)=>a.elo-b.elo);
-  root.innerHTML=`<div class="home">
-  <section class="card hero"><div class="hero-bg"></div><div class="hero-smoke"></div><div class="hero-c"><small>Welcome to</small><h1>NEXUS</h1><div class="tg">The Private Chess Club</div><div class="tt">Think &nbsp;•&nbsp; Plan &nbsp;•&nbsp; Win</div><a class="btn" href="#/play"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" fill="currentColor"/></svg>Enter the Club</a></div></section>
-  <section class="card pad qa"><div class="card-h">${I.bolt}<h3>Quick Access</h3></div><div class="grid">
-    <a class="tile" href="#/friends">${I.users}<span>Play a Friend</span></a><a class="tile" href="#/play">${I.bot}<span>Play AI</span></a>
-    <a class="tile" href="#/analysis">${I.analysis.replace('stroke-width="1.7"','stroke-width="3"')}<span>Analysis</span></a><a class="tile" href="#/settings">${I.palette}<span>Customize</span></a></div></section>
-  <section class="card pad stats"><div class="card-h">${I.chart}<h3>Your Stats</h3><a class="more" href="#/profile">View Details ${I.arrow.replace('<svg','<svg width="14" height="14"')}</a></div>
-    <div class="rankrow"><div class="badge">${rankBadge(rank)}</div><div style="display:flex;gap:26px"><div><div class="lbl">ELO</div><div class="big">${s.elo}</div><div class="${s.games[0]&&s.games[0].change<0?'l':'up'}" style="font-size:13px">${s.games[0]?(s.games[0].change>=0?'▲ +':'▼ ')+s.games[0].change:'—'}</div></div><div><div class="lbl">XP</div><div class="big">${s.xp.toLocaleString()}</div><div class="up">▲ Lv ${xpLevel(s.xp)}</div></div></div></div>
-    <div style="margin-top:14px" class="lbl">Win Rate <span style="color:var(--tx3)">${wr}%</span></div><div class="bar"><i style="width:${wr}%"></i></div>
-    <div class="wld"><span>${I.trophy} ${s.wins} Wins</span><span>${I.x} ${s.losses} Losses</span><span>${I.draw} ${s.draws} Draws</span></div></section>
-  <section class="card pad play"><div class="card-h">${I.chess.replace('<svg','<svg style="width:30px;height:30px"')}<div><h3>Play Now</h3><div class="sub">Choose your mode</div></div></div><div class="cards">
-    <button class="pcard" data-a="quick"><div class="bgi" style="background-position:${bgPos[0].split('/')[0]};background-size:${bgPos[0].split('/')[1]} auto"></div>${I.bolt.replace('<svg','<svg class="ic"')}<b>Quick Match</b><span class="s">Instant game vs a bot near your level</span><div class="go">${I.arrow.replace('<svg','<svg width="16" height="16"')}</div></button>
-    <button class="pcard" data-a="friend"><div class="bgi" style="background-position:${bgPos[1].split('/')[0]};background-size:${bgPos[1].split('/')[1]} auto"></div>${I.users.replace('<svg','<svg class="ic"')}<b>Play a Friend</b><span class="s">Private link, peer-to-peer</span><div class="go">${I.arrow.replace('<svg','<svg width="16" height="16"')}</div></button>
-    <button class="pcard" data-a="ai"><div class="bgi" style="background-position:${bgPos[2].split('/')[0]};background-size:${bgPos[2].split('/')[1]} auto"></div>${I.bot.replace('<svg','<svg class="ic"')}<b>Play vs AI</b><span class="s">8 Stockfish opponents, 400–2700</span><div class="go">${I.arrow.replace('<svg','<svg width="16" height="16"')}</div></button></div></section>
-  <section class="card pad opp"><div class="card-h"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="6" fill="#37d67a"/></svg><h3>Opponents</h3><a class="more" href="#/play">See All ${I.arrow.replace('<svg','<svg width="14" height="14"')}</a></div><div class="opps">
-    ${near.map(b=>`<div class="orow">${botAvatar(b,40)}<div class="nm"><b>${b.name}</b><i>Ready</i></div><span class="el">${b.elo}</span><button class="btn sm" data-bot="${b.id}">Play</button></div>`).join('')}</div></section>
-  <section class="card pad rec"><div class="card-h">${I.hist}<h3>Recent Games</h3><a class="more" href="#/profile">View All ${I.arrow.replace('<svg','<svg width="14" height="14"')}</a></div>
-    ${recent.length?recent.map(g=>`<div class="grow" data-g="${g.id}"><div class="res ${g.myRes===1?'w':g.myRes===0?'l':'d'}"><i>${g.myRes===1?'W':g.myRes===0?'L':'½'}</i>${g.myRes===1?'Win':g.myRes===0?'Loss':'Draw'}</div><span style="flex:1">${esc(g.opp)}</span><span>${g.res.replace('1/2-1/2','½ - ½').replace('-',' - ')}</span><span style="color:var(--tx3);width:84px;text-align:right">${ago(g.t)}</span></div>`).join(''):`<div class="empty">No games yet. Play your first game and it will show up here.</div>`}</section>
-  <section class="card pad lad"><div class="card-h">${I.trophy}<h3>Bot Ladder</h3><a class="more" href="#/ladder">View All ${I.arrow.replace('<svg','<svg width="14" height="14"')}</a></div><div class="row"><div class="trophy">${trophySvg}</div><div style="flex:1"><div style="font-size:17px;font-weight:500">${s.ladder>=BOTS.length?'Champion of NEXUS':'Next: '+ladderNext.name+' ('+ladderNext.elo+')'}</div><div class="lbl" style="margin:3px 0 10px">Beat all eight opponents in order. Progress is saved.</div><div class="bar" style="margin:6px 0 12px"><i style="width:${s.ladder/BOTS.length*100}%"></i></div><button class="btn sm" id="ladGo">${s.ladder>=BOTS.length?'Replay the ladder':'Challenge now'}</button></div></div></section>
-  <section class="card acad"><div class="bgi"></div><div style="display:flex;gap:14px;align-items:center;font-size:24px"><span style="width:42px">${I.academy}</span><div class="cz" style="font-size:22px;font-weight:500;font-family:Inter">Chess Academy</div></div><div class="lbl" style="margin:6px 0 16px 56px">Learn. Improve. Master.</div><a class="btn" style="align-self:flex-start;margin-left:20px" href="#/academy">Start Learning ${I.arrow.replace('<svg','<svg width="14" height="14"')}</a></section></div>`;
+  const unlocked=Object.keys(s.ach).length;const hist=(s.ratingHist||[]).map(x=>x.e);const pts=hist.length>1?hist.slice(-24):[s.elo,s.elo];
+  const lo=Math.min(...pts),hi=Math.max(...pts),span=Math.max(10,hi-lo);const spark=pts.map((v,i)=>`${i/(pts.length-1)*200},${46-(v-lo)/span*40}`).join(' ');
+  const R=46,C=2*Math.PI*R;const A=n=>I.arrow.replace('<svg','<svg width="15" height="15"');
+  root.innerHTML=`<div class="home2">
+  <section class="card hero2"><div class="hero-bg"></div><div class="hero-smoke"></div><div class="hero-c"><small>Welcome to</small><h1>NEXUS</h1><div class="tg">The Private Chess Club</div><div class="tt">“Think &nbsp;•&nbsp; Plan &nbsp;•&nbsp; Win”</div>
+    <div class="hbtn"><a class="btn gold" href="#/play">${I.play.replace('<svg','<svg width="16" height="16"')}Enter the Club</a><a class="btn" id="hNow" href="#/game">${I.swords.replace('<svg','<svg width="18" height="18"')}Play Now</a></div></div></section>
+  <section class="card prog"><div class="card-h">${I.crown}<h3>Your Progress</h3></div><div class="ring-row"><svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="${R}" class="rbg"/><circle cx="60" cy="60" r="${R}" class="rfg" stroke-dasharray="${C*wr/100} ${C}" transform="rotate(-90 60 60)"/><text x="60" y="68" text-anchor="middle">${wr}%</text></svg>
+    <div class="wl"><div><span>${I.trophy}Wins</span><b>${s.wins}</b></div><div><span>${I.x}Losses</span><b>${s.losses}</b></div><div><span>${I.draw}Draws</span><b>${s.draws}</b></div></div></div><a class="btn wide" href="#/profile">View Profile ${A()}</a></section>
+  <section class="card pad qp"><div class="card-h">${I.bolt}<h3>Quick Play</h3></div><div class="qgrid">
+    ${[['quick','swords','Quick Match','Find an opponent','q-quick'],['friend','globe','Play Online','With a friend, P2P','q-online'],['ai','bot','Play vs AI','Challenge the engine','q-ai'],['analyze','analysis','Analyze a Game','Improve your skills','q-analyze']].map(([a,ic,t,sub,bg])=>`<button class="qcard" data-a="${a}"><div class="bgi" style="background-image:url(assets/img/ui/${bg}.webp)"></div>${I[ic].replace('<svg','<svg class="ic"')}<b>${t}</b><span>${sub}</span><div class="go">${A()}</div></button>`).join('')}</div></section>
+  <section class="card pad opp2"><div class="card-h"><i class="live"></i><h3>Opponents</h3><a class="more" href="#/play">See All ${A()}</a></div><div class="opps">
+    ${near.map(b=>`<div class="orow">${botAvatar(b,38)}<div class="nm"><b>${b.name}</b><i>Ready</i></div><span class="el">${b.elo}</span><button class="btn sm" data-bot="${b.id}">Challenge</button></div>`).join('')}</div></section>
+  <section class="card pad rec2"><div class="card-h">${I.hist}<h3>Recent Games</h3><a class="more" href="#/history">View All ${A()}</a></div>
+    ${recent.length?recent.map(g=>`<div class="grow" data-g="${g.id}"><div class="res ${g.myRes===1?'w':g.myRes===0?'l':'d'}"><i>${g.myRes===1?'W':g.myRes===0?'L':'½'}</i>${g.myRes===1?'Win':g.myRes===0?'Loss':'Draw'}</div><span style="flex:1">${esc(g.opp)}</span><span>${g.res.replace('1/2-1/2','½ - ½').replace('-',' - ')}</span><span class="ago">${ago(g.t)}</span></div>`).join(''):`<div class="empty">No games yet. Play your first game and it shows up here.</div>`}</section>
+  <section class="card tour"><div class="bgi" style="background-image:url(assets/img/ui/trophy.webp)"></div><div class="tc"><div class="card-h">${I.trophy}<h3>Bot Ladder Tournament</h3><a class="more" href="#/tournaments">View All ${A()}</a></div>
+    <b class="tn">${s.ladder>=BOTS.length?'Champion of NEXUS':'Next: '+ladderNext.name+' ('+ladderNext.elo+')'}</b><p>Defeat all eight bots in order. ${s.ladder}/${BOTS.length} cleared.</p><div class="bar"><i style="width:${s.ladder/BOTS.length*100}%"></i></div><button class="btn gold sm" id="ladGo">${s.ladder>=BOTS.length?'Replay ladder':'Challenge now'} ${A()}</button></div></section>
+  <section class="card acad2"><div class="bgi" style="background-image:url(assets/img/ui/academy.webp)"></div><div class="tc">${I.academy.replace('<svg','<svg class="aic"')}<b>Chess Academy</b><span>Learn. Improve. Master.</span><a class="btn sm" href="#/academy">Start Learning ${A()}</a></div></section>
+  <a class="card wide3 dp" href="#/puzzles/daily"><div class="bgi" style="background-image:url(assets/img/ui/puzzle.webp)"></div><div class="tc">${I.puzzle}<div><b>Daily Puzzle</b><span>Solve today’s puzzle · rating ${s.puzzleRating}</span></div></div></a>
+  <a class="card wide3 ac" href="#/profile"><div class="bgi" style="background-image:url(assets/img/ui/achv.webp)"></div><div class="tc">${I.medal}<div><b>Achievements</b><span>${unlocked} of ${ACHIEVEMENTS.length} unlocked</span></div></div></a>
+  <a class="card wide3 st" href="#/profile"><div class="bgi" style="background-image:url(assets/img/ui/stats.webp)"></div><div class="tc">${I.analysis}<div><b>Your Stats</b><span>${rank} · ELO ${s.elo} · ${total} games</span></div><svg class="spark" viewBox="0 0 200 50" preserveAspectRatio="none"><polyline points="${spark}" fill="none" stroke="var(--gold)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg></div></a>
+  </div>`;
   const quick=()=>{const c=BOTS.filter(b=>Math.abs(b.elo-s.elo)<=300);const b=c[Math.floor(Math.random()*c.length)]||near[0];startGame({mode:'bot',bot:b,color:Math.random()<.5?'w':'b',time:TIMES[4]});};
-  $$('.pcard',root).forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='quick')quick();else if(a==='friend')location.hash='#/friends';else location.hash='#/play';});
+  $$('.qcard',root).forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='quick')quick();else if(a==='friend')location.hash='#/friends';else if(a==='analyze')location.hash='#/analysis';else location.hash='#/play';});
+  $('#hNow',root).onclick=e=>{e.preventDefault();quick();};
   $$('[data-bot]',root).forEach(b=>b.onclick=()=>startGame({mode:'bot',bot:BOTS.find(x=>x.id===b.dataset.bot),color:'w',time:TIMES[0]}));
   $$('.grow',root).forEach(g=>g.onclick=()=>{const gm=s.games.find(x=>String(x.id)===g.dataset.g);sessionStorage.setItem('nexus.review',gm.pgn);location.hash='#/analysis';});
-  $('#ladGo',root).onclick=()=>location.hash='#/ladder';
+  $('#ladGo',root).onclick=()=>location.hash='#/tournaments';
 }
 export function PlaySetup(root){
   const s=store.get();let bot=BOTS.find(b=>b.id===(s.lastBot||'vesper'))||BOTS[3],color='w',time=TIMES[0];
@@ -57,7 +59,7 @@ export function GameRoute(root){
 }
 export function Ladder(root){
   const s=store.get();
-  root.innerHTML=`<div class="ph"><div><h2>Bot Ladder</h2><p>Defeat each opponent in order. Win to unlock the next rung — your progress is saved on this device.</p></div></div>
+  root.innerHTML=`<div class="ph"><div><h2>Tournaments · Bot Ladder</h2><p>Defeat each opponent in order. Win to unlock the next rung — your progress is saved on this device.</p></div></div>
   <div style="display:grid;gap:12px;max-width:760px">${BOTS.map((b,i)=>`<div class="card pad" style="display:flex;gap:16px;align-items:center;${i>s.ladder?'opacity:.45':''}"><div style="width:56px;height:56px;border-radius:50%;overflow:hidden;flex:none">${botAvatar(b)}</div><div style="flex:1"><b>${i+1}. ${b.name}</b> <span class="lbl">ELO ${b.elo}</span><div class="lbl">${b.tag}</div></div>${i<s.ladder?'<span class="up">✓ Defeated</span>':''}<button class="btn sm ${i===s.ladder?'pri':''}" data-i="${i}" ${i>s.ladder?'disabled':''}>${i<s.ladder?'Rematch':i===s.ladder?'Challenge':'Locked'}</button></div>`).join('')}</div>`;
   $$('button[data-i]',root).forEach(b=>b.onclick=()=>startGame({mode:'ladder',bot:BOTS[+b.dataset.i],color:Math.random()<.5?'w':'b',time:TIMES[3]}));
 }

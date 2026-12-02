@@ -1,15 +1,21 @@
 import {Chess} from 'chess.js';
 import {Board} from './board.js';
-import {getEngine,cpToWin,lineScore} from './engine.js';
+import {getEngine,cpToWin,lineScore,engineCfg} from './engine.js';
+import {classify,explain,accuracy,CLASSES,winPct} from './classify.js';
+import {threatReport} from './threats.js';
+import {NAME} from './threats.js';
+import {enginePanel,insightsPanel,evalGraph,pvText,pvToSan,fmtEval,clsBadge,clsPill} from './panels.js';
+import {notify} from './achv.js';
+import {downloadText} from './game.js';
 import {store,eloUpdate} from './store.js';
 import {sfx} from './sound.js';
-import {LESSONS,OPENINGS} from './data.js';
+import {LESSONS,OPENINGS,ecoTable} from './data.js';
 import {$,$$,h,I,toast,modal,esc} from './ui.js';
 const bset=()=>store.get().settings;
 let PZ=null;
 async function loadPuzzles(){if(PZ)return PZ;const r=await fetch('data/puzzles.json');PZ=await r.json();return PZ;}
 /* ---------------- Puzzles ---------------- */
-export function Puzzles(root){
+export function Puzzles(root,param){
   let board,cur=null,idx=0,failed=false,hinted=false,done=false,destroyed=false,all=[];
   root.innerHTML=`<div class="ph"><div><h2>Puzzles</h2><p>Engine-verified tactics. Every puzzle has exactly one winning idea.</p></div></div>
   <div class="game"><div class="boardcol"><div class="bwrap" style="grid-template-columns:1fr"><div id="bd" data-board="${bset().board}"></div></div></div>
@@ -38,7 +44,7 @@ export function Puzzles(root){
   $('#pHint',root).onclick=()=>{if(!cur||done)return;hinted=true;if(!failed){failed=true;rate(false);}board.setHint([cur.sol[idx].slice(0,2)]);};
   $('#pSol',root).onclick=()=>{if(!cur||done)return;if(!failed){failed=true;rate(false);}const c=board.chess;const u=cur.sol[idx];board.setArrows([{from:u.slice(0,2),to:u.slice(2,4),color:'#37d67a'}]);setSt('Solution: <b>'+c.moves({verbose:true}).find(m=>m.from+m.to+(m.promotion||'')===u).san+'</b>');};
   $('#pNext',root).onclick=()=>load(pick());
-  loadPuzzles().then(p=>{if(destroyed)return;all=p;upd();load(pick());}).catch(()=>setSt('Could not load puzzles.'));
+  loadPuzzles().then(p=>{if(destroyed)return;all=p;upd();if(param==='daily'){const d=new Date();const k=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);load(all[k%all.length]);}else load(pick());}).catch(()=>setSt('Could not load puzzles.'));
   return()=>{destroyed=true;board.destroy();};
 }
 /* ---------------- Academy ---------------- */
@@ -74,57 +80,100 @@ function Openings(root){
   $('#o0',root).onclick=()=>{ply=0;show();};$('#o1',root).onclick=()=>{ply=Math.max(0,ply-1);show();};$('#o2',root).onclick=()=>{ply=Math.min(mv.length,ply+1);show();};
   setup();return()=>board.destroy();
 }
-/* ---------------- Analysis / Review ---------------- */
-const CLS=[['blunder',30,'Blunder','??'],['mistake',20,'Mistake','?'],['inaccuracy',10,'Inaccuracy','?!']];
+/* ---------------- Analysis Studio ---------------- */
 export function Analysis(root){
-  let board,fens=[],sans=[],last=[],ply=0,evals=null,bests=null,destroyed=false,analysing=false,headers={};const eng=getEngine();let liveTok=0;
-  root.innerHTML=`<div class="ph"><div><h2>Analysis</h2><p>Paste a PGN or FEN, or review any of your games. Full engine review with move classification and accuracy.</p></div></div>
-  <div class="game"><div class="boardcol"><div class="bwrap"><div class="evalbar" id="evb"><i></i><span>0.0</span></div><div id="bd" data-board="${bset().board}"></div></div>
-  <svg class="graph" id="graph" viewBox="0 0 400 100" preserveAspectRatio="none" style="margin-top:12px;display:none"></svg></div>
-  <div class="panel"><div class="card lines" id="lines"><div>Engine ready…</div></div><div class="card moves" id="mv" style="max-height:230px"></div>
-  <div class="card pad" id="acc" hidden></div>
-  <div class="ctl"><button class="btn" id="aFlip">Flip</button><button class="btn" id="aPrev">◀</button><button class="btn" id="aNext">▶</button><button class="btn pri" id="aRev">Review</button></div>
-  <details class="card pad"><summary style="cursor:pointer">Load PGN / FEN</summary><textarea id="pgn" placeholder="Paste PGN or FEN here" style="margin:10px 0"></textarea><div style="display:flex;gap:8px"><button class="btn sm" id="aLoad">Load</button><button class="btn sm" id="aCopy">Copy PGN</button></div></details></div></div>`;
+  let board,fens=[],sans=[],last=[],ply=0,rv=null,destroyed=false,analysing=false,headers={},tab='overview',liveLines=[];const eng=getEngine();let liveTok=0;let ecoT=null;ecoTable().then(t=>ecoT=t);
+  let gameId=null;let tvOn=false;
+  const col=()=>board.o.orientation;
+  root.innerHTML=`<div class="studio">
+   <div class="sbar card"><div class="sbt"><h2>Analysis Studio</h2><span class="sub" id="sinfo">Paste a PGN/FEN, play moves, or review a game.</span></div>
+    <div class="sact"><button class="btn sm" id="aTV">${I.eye.replace('<svg','<svg width="16" height="16"')} Threat Vision</button><button class="btn sm" id="aFlip">${I.flip.replace('<svg','<svg width="16" height="16"')} Flip</button><button class="btn sm gold" id="aRev">Review Game</button></div></div>
+   <div class="smain">
+    <div class="sboard"><div class="bwrap"><div class="evalbar" id="evb"><i></i><span>0.0</span></div><div id="bd" data-board="${bset().board}"></div></div>
+      <div class="nav4 sn"><button id="aF" aria-label="First">${I.first.replace('<svg','<svg width="20" height="20"')}</button><button id="aPrev" aria-label="Previous">${I.prev.replace('<svg','<svg width="20" height="20"')}</button><button id="aNext" aria-label="Next">${I.next.replace('<svg','<svg width="20" height="20"')}</button><button id="aL" aria-label="Last">${I.last.replace('<svg','<svg width="20" height="20"')}</button></div>
+      <div class="card gcard"><div class="gh"><b>Evaluation graph</b><small id="gnote">Run a review to fill the graph</small></div><svg class="graph2" id="graph" viewBox="0 0 400 100" preserveAspectRatio="none"></svg></div></div>
+    <aside class="spanel card"><div class="tabs" role="tablist">${[['overview','Overview','analysis'],['moves','Moves','list'],['analysis','Analysis','search'],['insights','Insights','bulb'],['engines','Engines','cpu']].map(([k,l,i])=>`<button role="tab" data-t="${k}" class="${k===tab?'on':''}">${I[i].replace('<svg','<svg width="20" height="20"')}<span>${l}</span></button>`).join('')}<button class="colp" id="colp" aria-label="Collapse panel" title="Collapse / expand panel">${I.panel.replace('<svg','<svg width="18" height="18"')}</button></div><div class="tabbody" id="tb"></div>
+     <div class="sfoot"><button class="btn sm" id="bImp">${I.upload.replace('<svg','<svg width="15" height="15"')} Import PGN</button><button class="btn sm" id="bExp">${I.download.replace('<svg','<svg width="15" height="15"')} Export PGN</button><button class="btn sm" id="bSave">${I.save.replace('<svg','<svg width="15" height="15"')} Save Game</button><button class="btn sm" id="bPlay">Play Again</button><button class="btn sm" id="bHome">Return Home</button></div></aside></div>
+   <div class="card pad imp" id="impBox" hidden><textarea id="pgn" placeholder="Paste PGN or FEN here"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm gold" id="aLoad">Load</button><button class="btn sm" id="aFile">Open .pgn file</button><button class="btn sm" id="aCancel">Close</button><input type="file" id="fileIn" accept=".pgn,.txt" hidden></div></div></div>`;
   board=new Board($('#bd',root),{highlight:bset().highlight,legalDots:bset().dots,animate:bset().animate,onMove:m=>{const c=new Chess(fens[ply]);let mv;try{mv=c.move(m);}catch(e){return;}
-    // branching: truncate and append
-    fens=fens.slice(0,ply+1);sans=sans.slice(0,ply);last=last.slice(0,ply);sans.push(mv.san);fens.push(c.fen());last.push({from:mv.from,to:mv.to});evals=null;bests=null;$('#graph',root).style.display='none';$('#acc',root).hidden=true;go(ply+1);sfx.forMove(mv,c);}});
-  function load(text){text=text.trim();fens=[];sans=[];last=[];headers={};
-    try{const c=new Chess();if(/^[rnbqkpRNBQKP1-8\/]+ [wb] /.test(text)){const c2=new Chess(text);fens=[c2.fen()];}else{c.loadPgn(text);headers=c.getHeaders();const hist=c.history({verbose:true});const d=new Chess(headers.FEN||undefined);fens=[d.fen()];for(const m of hist){d.move(m.san);sans.push(m.san);last.push({from:m.from,to:m.to});fens.push(d.fen());}}}
+    fens=fens.slice(0,ply+1);sans=sans.slice(0,ply);last=last.slice(0,ply);sans.push(mv.san);fens.push(c.fen());last.push({from:mv.from,to:mv.to});rv=null;gameId=null;go(ply+1,false,!m.dropped);sfx.forMove(mv,c);}});
+  const phaseOf=i=>{const c=new Chess(fens[i]);let m=0;for(const r of c.board())for(const p of r)if(p&&p.type!=='k'&&p.type!=='p')m+=({q:9,r:5,b:3,n:3})[p.type];return i<=20?'opening':m<=26?'endgame':'middlegame';};
+  function load(text,id){text=text.trim();fens=[];sans=[];last=[];headers={};gameId=id||null;
+    try{const c=new Chess();if(/^[rnbqkpRNBQKP1-8\/]+ [wb] /.test(text)){fens=[new Chess(text).fen()];}else{c.loadPgn(text);headers=c.getHeaders();const hist=c.history({verbose:true});const d=new Chess(headers.FEN||undefined);fens=[d.fen()];for(const m of hist){d.move(m.san);sans.push(m.san);last.push({from:m.from,to:m.to});fens.push(d.fen());}}}
     catch(e){toast('Could not read that PGN/FEN');if(!fens.length)fens=[new Chess().fen()];}
-    if(!fens.length)fens=[new Chess().fen()];evals=null;bests=null;$('#graph',root).style.display='none';$('#acc',root).hidden=true;go(sans.length?0:0,true);if(sans.length)go(sans.length);}
-  function pgnNow(){const c=new Chess(fens[0]);for(const s of sans)c.move(s);return c.pgn();}
-  function renderMoves(){const el=$('#mv',root);let s='';const st=new Chess(fens[0]).turn()==='b';if(st)s+=`<span class="n">1…</span><span></span>`;
-    const cell=(i)=>{const e=evals&&evals.cls[i];return `<button data-i="${i+1}" class="${ply===i+1?'on':''}">${e&&e.c?`<span class="mk cls-${e.c}"></span>`:''}${sans[i]}</button>`;};
-    const off=st?1:0;let i=0;const rows=[];
-    for(let k=0;k<sans.length;k++){const white=((k+off)%2===0);if(white){s+=`<span class="n">${Math.floor((k+off)/2)+1}.</span>`+cell(k);if(k===sans.length-1)s+='<span></span>';}else s+=cell(k);}
-    el.innerHTML=s||'<span style="grid-column:1/4;color:var(--tx3);padding:6px">No moves yet — drag a piece or load a game</span>';
-    el.querySelectorAll('button').forEach(b=>b.onclick=()=>go(+b.dataset.i));const on=el.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'});}
-  function go(p,quiet){ply=Math.max(0,Math.min(fens.length-1,p));board.load(fens[ply],ply?last[ply-1]:null,!quiet);renderMoves();drawGraph();live();}
-  async function live(){const tok=++liveTok;const fen=fens[ply];if(analysing)return;const L=$('#lines',root);try{const r=await eng.search({fen,movetime:1200,multipv:3,onInfo:ls=>{if(tok!==liveTok||destroyed)return;paint(Object.values(ls));}});if(tok===liveTok&&!destroyed)paint(r.lines);}catch(e){}
-    function paint(ls){ls=[...ls].sort((a,b)=>a.multipv-b.multipv);const c=new Chess(fen);L.innerHTML=ls.map(l=>{const sc=l.mate!=null?'M'+Math.abs(l.mate):(l.cp/100>0?'+':'')+(l.cp/100).toFixed(2);let san='';try{const t=new Chess(fen);san=l.pv.slice(0,6).map(u=>t.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}).san).join(' ');}catch(e){}return `<div><b>${sc}</b><span>${san}</span></div>`;}).join('')||'<div>Thinking…</div>';
-      if(ls[0]){const wp=ls[0].mate!=null?(ls[0].mate>0?100:0):cpToWin(ls[0].cp);const e=$('#evb',root);e.firstElementChild.style.height=wp+'%';e.querySelector('span').textContent=ls[0].mate!=null?'M'+Math.abs(ls[0].mate):(Math.abs(ls[0].cp)/100).toFixed(1);}
-      if(ls[0]&&!analysing){const b=ls[0].pv[0];board.setArrows([{from:b.slice(0,2),to:b.slice(2,4),color:'rgba(55,214,122,.8)'}]);}}}
-  async function review(){if(analysing||fens.length<2){if(fens.length<2)toast('Load or play a game first');return;}analysing=true;liveTok++;await eng.stop();const btn=$('#aRev',root);btn.disabled=true;
-    const N=fens.length;const wp=[],bs=[];
+    if(!fens.length)fens=[new Chess().fen()];rv=null;ply=0;go(sans.length,true);info();}
+  function info(){$('#sinfo',root).textContent=(headers.White||headers.Black)?`${headers.White||'?'} vs ${headers.Black||'?'}${headers.Result&&headers.Result!=='*'?' · '+headers.Result:''}`:'Free analysis board';}
+  const pgnNow=()=>{const c=new Chess(fens[0]);for(const k of Object.keys(headers))try{c.setHeader(k,headers[k]);}catch(e){}for(const s of sans)c.move(s);return c.pgn();};
+  const clsOf=i=>rv&&rv.cls[i];
+  function showBadge(){const k=ply-1;const c=clsOf(k);if(k>=0&&c&&CLASSES[c.c])board.setBadge(last[k].to,CLASSES[c.c]);else board.setBadge(null);}
+  function tvUpdate(){if(!tvOn){board.setThreat(null);return;}const rep=threatReport(board.chess.fen(),new Chess(fens[ply]).turn()==='w'?'b':'w');/* protect the side that just moved */
+    const me=new Chess(fens[ply]).turn()==='w'?'b':'w';const r=threatReport(board.chess.fen(),me);board.setThreat({squares:r.squares,pieces:r.mine.map(x=>x.sq),targets:r.theirs.map(x=>x.sq),arrows:[...r.arrows.all.map(a=>({from:a.from,to:a.to,color:'rgba(230,57,70,.8)'})),...r.arrows.theirs.map(a=>({from:a.from,to:a.to,color:'rgba(217,178,90,.85)',dash:'6 6'}))]});}
+  function go(p,quiet,animate=true){ply=Math.max(0,Math.min(fens.length-1,p));board.load(fens[ply],ply?last[ply-1]:null,animate&&!quiet);showBadge();tvUpdate();renderTab();drawGraph();live();}
+  /* ---------- live engine (current position) ---------- */
+  async function live(){const tok=++liveTok;const fen=fens[ply];if(analysing)return;const cfgE=engineCfg();
+    const paint=ls=>{ls=[...ls].sort((a,b)=>a.multipv-b.multipv);liveLines=ls;if(ls[0]){const wp=winPct(ls[0]);const e=$('#evb',root);if(e){e.firstElementChild.style.height=wp+'%';e.querySelector('span').textContent=ls[0].mate!=null?'M'+Math.abs(ls[0].mate):(Math.abs(ls[0].cp)/100).toFixed(1);}
+        if(!analysing){const b=ls[0].pv[0];board.setArrows([{from:b.slice(0,2),to:b.slice(2,4),color:'rgba(55,214,122,.8)'}]);}}
+      if(tab==='analysis')paintLines();};
+    try{const r=await eng.search({fen,movetime:cfgE.movetime,depth:null,multipv:cfgE.multipv,onInfo:ls=>{if(tok!==liveTok||destroyed)return;paint(Object.values(ls));}});if(tok===liveTok&&!destroyed)paint(r.lines);}catch(e){}}
+  function paintLines(){const el=$('#lnBox',root);if(!el)return;el.innerHTML=liveLines.map(l=>`<div class="ln"><b>${fmtEval(l)}</b><span>${pvText(fens[ply],l.pv,9)}</span><small>d${l.depth}</small></div>`).join('')||'<div class="ln"><span>Thinking…</span></div>';}
+  /* ---------- full review ---------- */
+  async function review(deep){if(analysing||fens.length<2){if(fens.length<2)toast('Load or play a game first');return;}analysing=true;liveTok++;await eng.stop();board.setArrows([]);const btn=$('#aRev',root);btn.disabled=true;const cfgE=engineCfg();const depth=deep?Math.max(cfgE.depth+4,18):Math.min(cfgE.depth,14);
+    const N=fens.length;const ev=[],lines=[];
     for(let i=0;i<N;i++){if(destroyed)return;btn.textContent=`${Math.round(i/N*100)}%`;const c=new Chess(fens[i]);
-      if(c.isGameOver()){wp[i]=c.isCheckmate()?(c.turn()==='w'?0:100):50;bs[i]=null;continue;}
-      const r=await eng.search({fen:fens[i],depth:12});const l=r.lines[0];wp[i]=l.mate!=null?(l.mate>0?100:0):cpToWin(l.cp);bs[i]=r.best;}
-    const cls=[],acc={w:[],b:[]};
-    for(let i=0;i<N-1;i++){const white=new Chess(fens[i]).turn()==='w';const loss=white?wp[i]-wp[i+1]:wp[i+1]-wp[i];const u=last[i].from+last[i].to;
-      let c=null;if(u===(bs[i]||'').slice(0,4)||loss<=1)c='best';else if(loss<5)c='good';for(const [n,t] of CLS)if(loss>=t){c=n;break;}
-      acc[white?'w':'b'].push(Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*Math.max(0,loss))-3.1669)));cls[i]={c,loss};}
-    const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:0;
-    evals={wp,cls,acc:{w:avg(acc.w),b:avg(acc.b)}};analysing=false;btn.disabled=false;btn.textContent='Review';
-    const cnt=col=>{const o={blunder:0,mistake:0,inaccuracy:0};cls.forEach((e,i)=>{if(e&&((new Chess(fens[i]).turn()==='w')===(col==='w'))&&o[e.c]!=null)o[e.c]++;});return o;};
-    const a=$('#acc',root);a.hidden=false;const row=(n,col,ac)=>{const c=cnt(col);return `<div style="display:flex;justify-content:space-between;padding:4px 0"><b>${n}</b><span><span class="mk cls-inaccuracy"></span>${c.inaccuracy} <span class="mk cls-mistake"></span>${c.mistake} <span class="mk cls-blunder"></span>${c.blunder} &nbsp; <b>${ac}%</b></span></div>`;};
-    a.innerHTML=`<div class="lbl" style="letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px">Accuracy</div>${row(esc(headers.White||'White'),'w',evals.acc.w)}${row(esc(headers.Black||'Black'),'b',evals.acc.b)}`;
-    renderMoves();drawGraph();live();}
-  function drawGraph(){const g=$('#graph',root);if(!evals){return;}g.style.display='block';const wp=evals.wp,N=wp.length;const X=i=>i/(N-1)*400;let d='M0,100';wp.forEach((v,i)=>d+=` L${X(i)},${100-v}`);d+=' L400,100Z';
-    g.innerHTML=`<rect width="400" height="100" fill="#222"/><path d="${d}" fill="#eee"/><line x1="0" x2="400" y1="50" y2="50" stroke="#888" stroke-width=".5"/><line x1="${X(ply)}" x2="${X(ply)}" y1="0" y2="100" stroke="#6aa8ff" stroke-width="1.5"/>`;
-    g.onclick=e=>{const b=g.getBoundingClientRect();go(Math.round((e.clientX-b.left)/b.width*(N-1)));};}
-  $('#aFlip',root).onclick=()=>board.flip();$('#aPrev',root).onclick=()=>go(ply-1);$('#aNext',root).onclick=()=>go(ply+1);$('#aRev',root).onclick=review;
-  $('#aLoad',root).onclick=()=>load($('#pgn',root).value);$('#aCopy',root).onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(pgnNow()).then(()=>toast('PGN copied'));};
-  const keyh=e=>{if(e.target.matches('textarea,input'))return;if(e.key==='ArrowLeft')go(ply-1);if(e.key==='ArrowRight')go(ply+1);};addEventListener('keydown',keyh);
-  const saved=sessionStorage.getItem('nexus.review');if(saved){sessionStorage.removeItem('nexus.review');load(saved);}else{fens=[new Chess().fen()];go(0,true);}
+      if(c.isGameOver()){ev[i]={wp:c.isCheckmate()?(c.turn()==='w'?0:100):50,best:null,second:null,lines:[]};continue;}
+      const r=await eng.search({fen:fens[i],depth,multipv:2});const l=r.lines[0];ev[i]={wp:winPct(l),best:r.best,second:r.lines[1]?winPct(r.lines[1]):null,lines:r.lines};}
+    const t=ecoT||await ecoTable();const cls=[],losses={w:[],b:[]},phase={opening:{w:[],b:[]},middlegame:{w:[],b:[]},endgame:{w:[],b:[]}};const counts={w:{},b:{}};let cpl={w:[],b:[]};
+    for(let i=0;i<N-1;i++){const white=new Chess(fens[i]).turn()==='w';const side=white?'w':'b';const mvC=new Chess(fens[i]);const mv=mvC.move(sans[i]);
+      const inBook=i<20&&t.some(o=>o.sans.length>=i+1&&sans.slice(0,i+1).every((s,k)=>o.sans[k]===s));
+      const info={fenBefore:fens[i],move:{from:mv.from,to:mv.to,promotion:mv.promotion,san:mv.san,piece:mv.piece,captured:mv.captured},bestUci:ev[i].best,wpBefore:ev[i].wp,wpAfter:ev[i+1].wp,second:ev[i].second,inBook,engineLines:ev[i].lines.length};
+      const res=classify(info);const bSan=ev[i].best?pvToSan(fens[i],[ev[i].best],1)[0]:null;const line=ev[i].lines[0]?pvText(fens[i],ev[i].lines[0].pv,6):'';
+      const ex=explain(info,res,bSan,ev[i].lines[0]||{cp:0},ev[i+1].lines[0]||{cp:0},line);
+      let tactic='';try{const after=new Chess(fens[i+1]);const rep=threatReport(fens[i+1],side);const h2=rep.mine.find(x=>x.undefended&&x.piece!=='k');if(h2&&['inaccuracy','mistake','blunder','miss'].includes(res.c))tactic=`leaves your ${NAME[h2.piece]} on ${h2.sq} undefended and attacked.`;
+        if(ev[i+1].lines[0]&&ev[i+1].lines[0].mate!=null&&((ev[i+1].lines[0].mate>0)!==white))tactic=(tactic?tactic+' ':'')+'The engine now sees a forced mate against you.';}catch(e){}
+      cls[i]={c:res.c,loss:res.loss,text:ex.text,before:ex.before,after:ex.after,best:bSan,line,tactic,side,ph:phaseOf(i)};
+      losses[side].push(res.loss);phase[cls[i].ph][side].push(res.loss);counts[side][res.c]=(counts[side][res.c]||0)+1;
+      const cp0=ev[i].lines[0],cp1=ev[i+1].lines[0];if(cp0&&cp1&&cp0.cp!=null&&cp1.cp!=null){const d=white?cp0.cp-cp1.cp:cp1.cp-cp0.cp;cpl[side].push(Math.max(0,Math.min(1000,d)));}}
+    const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
+    rv={ev,cls,wp:ev.map(e=>e.wp),acc:{w:accuracy(losses.w),b:accuracy(losses.b)},counts,acpl:{w:avg(cpl.w),b:avg(cpl.b)},phase:Object.fromEntries(Object.entries(phase).map(([k,v])=>[k,{w:v.w.length?accuracy(v.w):null,b:v.b.length?accuracy(v.b):null}])),depth};
+    analysing=false;btn.disabled=false;btn.textContent='Review Game';
+    // persist summary on the stored game, count brilliants once
+    const s=store.get();const g=gameId?s.games.find(x=>String(x.id)===String(gameId)):null;if(g&&!g.review){g.review={acc:rv.acc,counts:rv.counts,acpl:rv.acpl};const mc=g.color||'w';const b=(rv.counts[mc]||{}).brilliant||0;if(b){s.brilliants+=b;notify(`${b} brilliant move${b>1?'s':''} found in review`,'brilliant');sfx.play('brilliant');}store.save();}
+    $('#gnote',root).textContent='Click anywhere on the graph to jump to that position';tab='overview';go(ply);toast('Review complete');}
+  function drawGraph(){const g=$('#graph',root);evalGraph(g,rv?rv.wp:[],ply,p=>go(p));}
+  /* ---------- tabs ---------- */
+  function movesTable(){const st=new Chess(fens[0]).turn()==='b';let s='';if(st)s+=`<span class="n">1…</span><span></span>`;const off=st?1:0;
+    for(let k=0;k<sans.length;k++){const white=((k+off)%2===0);const c=clsOf(k);const cell=`<button data-i="${k+1}" class="${ply===k+1?'on':''}">${sans[k]}${c?clsBadge(c.c):''}</button>`;if(white){s+=`<span class="n">${Math.floor((k+off)/2)+1}.</span>`+cell;if(k===sans.length-1)s+='<span></span>';}else s+=cell;}
+    return s||'<span class="mv-empty">No moves yet — drag a piece or load a game</span>';}
+  function detail(){const k=ply-1;const c=clsOf(k);if(!c)return rv?'<p class="note2 pad">Select a move to see its classification.</p>':'<p class="note2 pad">Run “Review Game” to classify every move with engine analysis.</p>';
+    return `<div class="mdet"><div>${clsPill(c.c)} <b>${sans[k]}</b> <small>${c.side==='w'?'White':'Black'}</small></div><p>${c.text}</p><div class="kvs"><div><small>Eval before</small><b>${c.before}</b></div><div><small>Eval after</small><b>${c.after}</b></div><div><small>Best move</small><b>${c.best||'—'}</b></div></div>${c.line?`<p class="note2">Engine expected: <span class="mono">${c.line}</span></p>`:''}${c.tactic?`<p class="note2">Tactical consequence: ${c.tactic}</p>`:''}</div>`;}
+  const NAMEP={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen'};
+  function overview(){if(!rv)return `<div class="empty pad">${I.analysis.replace('<svg','<svg width="34" height="34"')}<p>Review the game to see accuracy, classifications and key moments.</p><button class="btn gold" id="ovGo">Review Game</button></div>`;
+    const names=[headers.White||'White',headers.Black||'Black'];const order=['brilliant','great','best','excellent','good','book','inaccuracy','mistake','miss','blunder'];
+    const row=(c)=>`<tr><td>${clsPill(c)}</td><td>${rv.counts.w[c]||0}</td><td>${rv.counts.b[c]||0}</td></tr>`;
+    const key=rv.cls.map((c,i)=>({c,i})).filter(x=>x.c&&['brilliant','great','miss','mistake','blunder'].includes(x.c.c));
+    return `<div class="accs"><div><small>${esc(names[0])}</small><b>${rv.acc.w}%</b><span>ACPL ${rv.acpl.w}</span></div><div><small>${esc(names[1])}</small><b>${rv.acc.b}%</b><span>ACPL ${rv.acpl.b}</span></div></div>
+     <table class="ctab"><thead><tr><th></th><th>White</th><th>Black</th></tr></thead><tbody>${order.map(row).join('')}</tbody></table>
+     <div class="phs">${['opening','middlegame','endgame'].map(p=>`<div><small>${p[0].toUpperCase()+p.slice(1)}</small><b>${rv.phase[p].w==null?'—':rv.phase[p].w+'%'} <i>/</i> ${rv.phase[p].b==null?'—':rv.phase[p].b+'%'}</b></div>`).join('')}</div>
+     <div class="tl"><b>Key moments</b>${key.length?key.map(({c,i})=>`<button class="tli" data-i="${i+1}"><span class="tln">${Math.floor(i/2)+1}${i%2?'…':'.'}</span>${clsPill(c.c)}<span class="ts"><b>${sans[i]}</b> <small>${c.before} → ${c.after}${c.best&&['mistake','blunder','miss','inaccuracy'].includes(c.c)?' · better '+c.best:''}</small></span></button>`).join(''):'<p class="note2">No brilliant, great or critical moments.</p>'}</div>
+     <div class="rbtns"><button class="btn sm" id="ovDeep">Analyze Deeper</button></div>`;}
+  function renderTab(){const el=$('#tb',root);$$('.spanel .tabs [data-t]',root).forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+    if(tab==='overview'){el.innerHTML=overview();const g=$('#ovGo',el);if(g)g.onclick=()=>review(false);const d=$('#ovDeep',el);if(d)d.onclick=()=>review(true);$$('.tli',el).forEach(b=>b.onclick=()=>go(+b.dataset.i));}
+    else if(tab==='moves'){el.innerHTML=`<div class="mvwrap full"><div class="moves" id="mvO">${movesTable()}</div></div>${detail()}`;$$('.moves button',el).forEach(b=>b.onclick=()=>go(+b.dataset.i));const on=$('.moves button.on',el);if(on)on.scrollIntoView({block:'nearest'});}
+    else if(tab==='analysis'){const alt=rv&&rv.ev[ply]&&rv.ev[ply].lines;el.innerHTML=`<div class="lines2"><b class="sech">Engine lines · ${engineCfg().multipv} PV · live</b><div id="lnBox"></div>${rv&&ply>0&&clsOf(ply-1)?`<p class="note2">Reviewed at depth ${rv.depth}. Best before this move: <b>${clsOf(ply-1).best||'—'}</b>.</p>`:''}</div>`;paintLines();}
+    else if(tab==='insights'){const me=new Chess(fens[ply]).turn()==='w'?'b':'w';insightsPanel(el,fens[ply],new Chess(fens[ply]).turn(),sans.slice(0,ply),{games:store.get().games,onSquare:sq=>{board.setHint([sq]);setTimeout(()=>board.setHint(null),1600);}});}
+    else enginePanel(el);}
+  $$('.spanel .tabs [data-t]',root).forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderTab();if(tab==='analysis')live();});
+  $('#colp',root).onclick=()=>root.querySelector('.smain').classList.toggle('collapsed');
+  $('#aFlip',root).onclick=()=>board.flip();$('#aPrev',root).onclick=()=>go(ply-1);$('#aNext',root).onclick=()=>go(ply+1);$('#aF',root).onclick=()=>go(0);$('#aL',root).onclick=()=>go(fens.length-1);$('#aRev',root).onclick=()=>review(false);
+  $('#aTV',root).onclick=()=>{tvOn=!tvOn;$('#aTV',root).classList.toggle('on',tvOn);tvUpdate();};
+  $('#bImp',root).onclick=()=>{$('#impBox',root).hidden=false;$('#pgn',root).focus();};$('#aCancel',root).onclick=()=>$('#impBox',root).hidden=true;
+  $('#aLoad',root).onclick=()=>{load($('#pgn',root).value);$('#impBox',root).hidden=true;};
+  $('#aFile',root).onclick=()=>$('#fileIn',root).click();$('#fileIn',root).onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{$('#pgn',root).value=t;load(t);$('#impBox',root).hidden=true;});};
+  $('#bExp',root).onclick=()=>{if(fens.length<2){toast('No moves to export');return;}downloadText('nexus-analysis.pgn',pgnNow());};
+  $('#bSave',root).onclick=()=>{if(!sans.length){toast('Nothing to save');return;}const s=store.get();s.saved=s.saved||[];s.saved.unshift({id:Date.now(),t:Date.now(),pgn:pgnNow(),opp:(headers.White||'?')+' vs '+(headers.Black||'?'),moves:sans.length});s.saved=s.saved.slice(0,40);store.save();toast('Saved to History');};
+  $('#bPlay',root).onclick=()=>location.hash='#/play';$('#bHome',root).onclick=()=>location.hash='#/home';
+  const keyh=e=>{if(e.target.matches('textarea,input'))return;if(e.key==='ArrowLeft')go(ply-1);if(e.key==='ArrowRight')go(ply+1);if(e.key==='ArrowUp')go(0);if(e.key==='ArrowDown')go(fens.length-1);};addEventListener('keydown',keyh);
+  const saved=sessionStorage.getItem('nexus.review');const sid=sessionStorage.getItem('nexus.reviewId');
+  if(saved){sessionStorage.removeItem('nexus.review');sessionStorage.removeItem('nexus.reviewId');load(saved,sid);if(sid&&fens.length>1)setTimeout(()=>review(false),150);}else{fens=[new Chess().fen()];go(0,true);}
   return()=>{destroyed=true;liveTok++;removeEventListener('keydown',keyh);board.destroy();eng.stop();};
 }

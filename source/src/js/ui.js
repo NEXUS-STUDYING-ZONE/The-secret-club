@@ -40,3 +40,35 @@ export function rankBadge(label){return `<svg viewBox="0 0 130 130" width="100%"
 export const fmtTime=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 export const ago=t=>{const s=(Date.now()-t)/1000;if(s<60)return 'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';return Math.floor(s/86400)+' d ago';};
 export const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---- extended icon set (single stroke style, consistent with the rest) ----
+Object.assign(I,{
+ eye:S('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+ list:S('<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor"/><circle cx="3.5" cy="12" r="1" fill="currentColor"/><circle cx="3.5" cy="18" r="1" fill="currentColor"/>'),
+ cpu:S('<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>'),
+ search:S('<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>'),
+ save:S('<path d="M5 3h11l4 4v14H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>'),
+ download:S('<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>'),
+ upload:S('<path d="M12 15V3M7 8l5-5 5 5M4 20h16"/>'),
+ redo:S('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>'),
+ first:S('<path d="M6 5v14M19 5L9 12l10 7z"/>'),prev:S('<path d="M18 5L8 12l10 7z"/>'),next:S('<path d="M6 5l10 7-10 7z"/>'),last:S('<path d="M18 5v14M5 5l10 7-10 7z"/>'),
+ play:S('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
+ bell:S('<path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/>'),
+ volume:S('<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/>'),
+ mute:S('<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>'),
+ panel:S('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
+ chevL:S('<path d="M15 6l-6 6 6 6"/>'),chevR:S('<path d="M9 6l6 6-6 6"/>'),chevD:S('<path d="M6 9l6 6 6-6"/>'),
+ crown:S('<path d="M3 18l-1-10 6 5 4-8 4 8 6-5-1 10z"/><path d="M4 21h16"/>'),
+ shield:S('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'),
+ target:S('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
+ sparkle:S('<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>'),
+ swords:S('<path d="M4 4l9 9M7 3L3 7M20 4l-9 9M17 3l4 4M9 15l-4 4M15 15l4 4"/>'),
+ globe:S('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+ medal:S('<circle cx="12" cy="15" r="5"/><path d="M8.5 2l3.5 7M15.5 2L12 9"/>'),
+ book:S('<path d="M4 4h7a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-6"/>'),
+ sun:S('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>'),
+ moon:S('<path d="M20 14A8 8 0 0110 4a8 8 0 1010 10z"/>'),
+ menu:S('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+ check:S('<path d="M5 12l5 5 9-10"/>'),
+ info:S('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
+ trash:S('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+});
