@@ -46,3 +46,8 @@ Ideas next: Lc0 via a hosted weights file, tournament brackets between bots, spe
 
 ## Credits
 Pieces: cburnett (GPLv2+), Merida (GPLv2+), Chessnut (Apache-2.0), Letter / Pirouetti / Pixel (AGPLv3+), Shapes (CC BY-SA 4.0), Rhos (CC0), Fantasy / Spatial / Celtic (MIT), Kiwen Suwi / Totoy / Papercut (CC BY 4.0), MP Chess (GPLv3+) — from lichess-org/lila. Openings: lichess-org/chess-openings (CC0).
+
+## Round 3 — UI refresh
+Library choice: **Uiverse.io** (MIT, plain HTML/CSS, cloned from github.com/uiverse-io/galaxy). *Forge UI* (Vue / Go / Tyler web-components) and *Uilora* (Next.js / React Native, premium) target frameworks this vanilla-JS static site does not use, so they were not adopted.
+Adapted components (credit in `app.css`): gold shimmer button (vinodjangid07), dark skeuomorphic button (Afacanc38), toggle switch (WrongCodeU), segmented control (Yaya12085), glass card with floating orbs (G4b413l).
+Re-ordering: Home is now Hero + Progress → **Today** strip (Daily Puzzle, Openings Coach, Bot Ladder) → Quick Play + Opponents → Recent Games beside Stats / Achievements / Academy. Sidebar has a primary *New game* button, slimmer profile, grouped sections (Play / Learn / You) and a gold active marker. Play page puts the setup card first; game tools are grouped (Board / Help / Moves / Game); Settings are split into tabs (Board & Pieces, Animation, Sound, Coach & Language, Engine, Data).

@@ -55,7 +55,7 @@ function enterApp(){
 }
 let introCtl=null;
 function boot(){
-  applyTheme();applySide();buildNav();palette();$('#meAvatar').innerHTML=youAvatar;$('#bellIcon').innerHTML=I.bell;$('#burger').innerHTML=I.menu;
+  applyTheme();applySide();buildNav();palette();$('#meAvatar').innerHTML=youAvatar;$('#bellIcon').innerHTML=I.bell;$('#sideCta .ci').innerHTML=I.swords.replace('<svg','<svg width="18" height="18"');$('#burger').innerHTML=I.menu;
   $('#themeBtn').onclick=toggleTheme;$('#burger').onclick=openSide;$('#scrim').onclick=closeSide;$('#collapseBtn').onclick=toggleSide;$('#bellBtn').onclick=bell;$('#sndBtn').onclick=toggleSound;
   addEventListener('keydown',e=>{if(e.key==='Escape')closeSide();});
   addEventListener('hashchange',()=>{if(!$('#app').hidden)route();});store.on(refreshChrome);store.on(checkAch);refreshChrome();

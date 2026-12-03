@@ -39,13 +39,14 @@ export function GameScreen(root,cfg){
    <header class="gbar card"><div class="gp" id="plTop"></div><div class="gclocks"><div class="clock" data-clock="${mycolor==='w'?'b':'w'}"></div><span class="vs">VS</span><div class="clock" data-clock="${mycolor}"></div></div><div class="gp me" id="plBot"></div></header>
    <div class="gmain">
     <aside class="gtools card">
+      <div class="tg-l">Board</div>
       <div class="tvcard"><div class="tvh">${ic('eye',26)}<b>Threat<br>Vision</b></div><button class="sw2 ${tvOn?'on':''}" id="tvT" role="switch" aria-checked="${tvOn}" aria-label="Threat Vision"></button></div>
       <div class="tvopts" id="tvOpts" ${tvOn?'':'hidden'}>${TVMODES.map(([k,l])=>`<button data-m="${k}" class="${S.threatMode===k?'on':''}">${l}</button>`).join('')}
         <div class="tvleg"><span><i class="lg a"></i>Attacked squares</span><span><i class="lg u"></i>Under attack</span><span><i class="lg l"></i>Attack lines</span><span class="gold"><i class="lg t"></i>Your attacks</span></div></div>
       <button class="tbtn" id="bFlip">${ic('flip')}<span>Flip Board</span></button>
-      <button class="tbtn" id="bPrev" ${p2p?'':''}>${ic('search')}<span>Move Preview</span></button>
-      ${p2p?'':`<button class="tbtn" id="bHint">${ic('bulb')}<span>Hint</span></button><button class="tbtn" id="bUndo">${ic('undo')}<span>Undo</span></button><button class="tbtn" id="bRedo">${ic('redo')}<span>Redo</span></button>`}
-      <button class="tbtn" id="bDraw">${ic('draw')}<span>Offer Draw</span></button><button class="tbtn danger" id="bRes">${ic('flag')}<span>Resign</span></button>
+      <button class="tbtn" id="bPrev">${ic('search')}<span>Move Preview</span></button>
+      ${p2p?'':`<div class="tg-l">Help</div><button class="tbtn" id="bHint">${ic('bulb')}<span>Hint</span></button><div class="tg-l">Moves</div><div class="tpair"><button class="tbtn" id="bUndo">${ic('undo')}<span>Undo</span></button><button class="tbtn" id="bRedo">${ic('redo')}<span>Redo</span></button></div>`}
+      <div class="tg-l">Game</div><div class="tpair"><button class="tbtn" id="bDraw">${ic('draw')}<span>Draw</span></button><button class="tbtn danger" id="bRes">${ic('flag')}<span>Resign</span></button></div>
     </aside>
     <div class="gboard"><div class="bwrap">${p2p?'<div></div>':'<div class="evalbar" id="evb" title="Engine evaluation (white at the bottom if you play white)"><i></i><span>0.0</span></div>'}<div id="bd" data-board="${S.board}"></div></div>
       <div class="pvbanner" id="pvb" hidden><span>Previewing moves — nothing is played.</span><button class="btn sm" id="pvX">Back to game</button></div><div class="card status" id="stt"></div></div>

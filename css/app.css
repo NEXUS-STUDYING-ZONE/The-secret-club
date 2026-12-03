@@ -250,3 +250,60 @@ textarea,input[type=text],select{width:100%;background:var(--card);border:1px so
 @media(max-width:1100px){.trgrid,.visg{grid-template-columns:1fr}.trboard{width:min(100%,720px)}.vtarget{font-size:48px}}
 .board{direction:ltr}.bwrap{direction:ltr}
 .sw.big button{width:auto;min-width:0;height:62px}.pgrid button{background:linear-gradient(135deg,#c9c9ce 50%,#7d7d86 50%)}.pgrid button span{background:rgba(0,0,0,.7);color:#fff;margin:4px -4px -4px;padding:3px 2px;border-radius:0 0 10px 10px}
+/* =====================================================================
+   NEXUS UI refresh — component styles adapted from Uiverse.io (MIT):
+   · Gold button ................ vinodjangid07 (brave-treefrog-18)
+   · Dark skeuomorphic button ... Afacanc38 (polite-chipmunk-64)
+   · Toggle switch .............. WrongCodeU (brave-mule-53)
+   · Segmented control .......... Yaya12085 (rude-mouse-79)
+   · Glass card + floating orbs . G4b413l (good-crab-75)
+   ===================================================================== */
+[hidden]{display:none!important}
+.btn{border:0;border-radius:11px;background:linear-gradient(180deg,#3b3b41,#2b2b30);color:#f3f3f5;font-weight:600;letter-spacing:.01em;box-shadow:0 1px 0 0 rgba(255,255,255,.12) inset,0 0 0 1px rgba(0,0,0,.75),0 -1px 0 0 rgba(0,0,0,.7) inset,0 2px 5px rgba(0,0,0,.55);transition:background 50ms ease-out,transform .12s,box-shadow .12s}
+.btn:hover,.btn:focus-visible{background:linear-gradient(180deg,#34343a,#26262b);border:0;outline:none}
+.btn:active{transform:translateY(1px);background:#1b1b1f;box-shadow:0 0 0 1px rgba(0,0,0,.75) inset,0 1px 0 rgba(255,255,255,.05),0 1px 3px rgba(0,0,0,.7) inset}
+.btn:focus-visible{box-shadow:0 0 0 2px var(--gold),0 2px 5px rgba(0,0,0,.55)}
+.btn.pri{background:linear-gradient(180deg,#fafafa,#d8d8dc);color:#0a0a0c}.btn.danger{color:#ff9a9a}
+.btn.gold{background:linear-gradient(110deg,#bf953f,#fcf6ba,#b38728,#fbf5b7,#aa771c);background-size:220% 220%;color:#4a3a05;font-weight:700;border:0;text-shadow:0 1px 0 rgba(255,255,255,.35);animation:shimmer 7s ease infinite;box-shadow:5px 5px 14px rgba(0,0,0,.35),0 0 0 1px rgba(255,236,170,.4) inset}
+.btn.gold:hover{transform:scale(.97);background-position:right;filter:brightness(1.06)}.btn.gold svg{color:#6b5410}@keyframes shimmer{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+[data-theme=light] .btn:not(.gold):not(.pri){background:linear-gradient(180deg,#fff,#ececee);color:#16161a;box-shadow:0 1px 0 #fff inset,0 0 0 1px rgba(0,0,0,.14),0 2px 4px rgba(0,0,0,.1)}
+/* toggle */
+.tog button,.sw2{width:3.2em;height:1.8em;font-size:16px;border-radius:30px;background:#c9c9ce;box-shadow:.14em .14em #000;transition:.3s;position:relative;flex:none}
+.tog button:after,.sw2:after{content:"";position:absolute;top:.25em;left:.25em;width:1.3em;height:1.3em;border-radius:50%;background:#fff;transition:.3s;box-shadow:none}.tog button:before,.sw2:before{content:none}
+.tog button.on,.sw2.on{background:linear-gradient(110deg,#c9a24c,#f3dc9c)}.tog button.on:after,.sw2.on:after{left:calc(100% - 1.55em);background:#fff}
+.tog button:focus-visible,.sw2:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* segmented control */
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;border:0;border-radius:12px;background:rgba(0,0,0,.4);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 2px 6px rgba(0,0,0,.5);padding:4px;overflow:visible}
+.seg button{padding:8px 16px;border:0;border-radius:9px;color:var(--tx2);font-size:13.5px;transition:.15s;min-height:36px}.seg button:hover{color:var(--tx)}.seg button.on{background:#f1f1f3;color:#0b0b0d;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+[data-theme=light] .seg{background:#e6e6ea}
+.pills button{border-radius:10px;border:0;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);color:var(--tx2);transition:.15s}.pills button:hover{color:var(--tx);background:rgba(255,255,255,.1)}.pills button.on{background:linear-gradient(180deg,#f6f6f8,#d6d6da);color:#0b0b0d;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+/* glass cards + orbs */
+.card{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.prog{position:relative;overflow:hidden;isolation:isolate}.prog>*{position:relative;z-index:1}
+.prog:before,.prog:after{content:"";position:absolute;width:120px;height:120px;border-radius:50%;background:radial-gradient(#f3dc9c,#b8923e);opacity:.22;filter:blur(26px);z-index:0;animation:orbA 4s ease-in-out infinite alternate}.prog:before{top:-30px;left:-30px}.prog:after{bottom:-36px;right:-36px;animation-name:orbB}
+@keyframes orbA{to{transform:translateY(12px)}}@keyframes orbB{to{transform:translateY(-12px)}}
+/* ---------- sidebar refresh ---------- */
+.side{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#333 transparent}
+.me{margin:12px 0 8px;gap:2px}.avatar{width:68px;height:68px;border-width:1.5px}.avatar:after{width:11px;height:11px;right:2px;bottom:2px}.me-name{font-size:15px}
+.sidecta{margin:4px 14px 6px;padding:11px 14px;border-radius:12px;gap:8px;font-size:14px}.sidecta .ci{display:grid}
+.app.compact .sidecta{margin:4px 10px 6px;padding:11px 0}.app.compact .sidecta .ct{display:none}
+.nav{gap:2px}.nav a{padding:9px 14px;border-radius:12px;font-size:14px}.nav a.on:before{content:"";position:absolute;left:-1px;top:22%;bottom:22%;width:3px;border-radius:3px;background:var(--gold);box-shadow:0 0 10px rgba(217,178,90,.7)}
+.topcta{display:none;padding:8px 18px}
+/* ---------- home layout ---------- */
+.hero2{min-height:290px}
+.strip{grid-column:1/-1}.strip-h{display:flex;align-items:baseline;gap:12px;margin:0 2px 10px}.strip-h h3{font-size:18px;font-weight:500}.strip-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.strip .wide3{grid-column:auto;min-height:104px}
+.qp{grid-column:span 8}.opp2{grid-column:span 4}
+.rec2{grid-column:span 6;grid-row:span 3}.st2,.ac2,.acad3{grid-column:span 6}.acad3{min-height:140px}.acad3 .tc{padding:18px 22px}.acad3 b{font-size:19px}.acad3 span{margin-bottom:10px}.acad3 .aic{display:none}
+.oc .nb{position:static}
+/* ---------- game tools ---------- */
+.tg-l{font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--tx3);padding:10px 4px 2px}.gtools>.tg-l:first-child{padding-top:2px}
+.tpair{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tpair .tbtn{justify-content:center;gap:8px;padding:8px 6px}
+.tbtn{border-radius:11px;background:linear-gradient(180deg,#303035,#26262a);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 0 0 1px rgba(0,0,0,.6)}.tbtn:hover{background:#2f2f34;border-color:transparent}.tbtn.on{background:linear-gradient(180deg,#4a3d1c,#35290f);box-shadow:0 0 0 1px rgba(217,178,90,.6),0 1px 0 rgba(255,255,255,.1) inset}
+.tbtn2{border:0;border-radius:12px;background:linear-gradient(180deg,#3b3b41,#2b2b30);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 0 0 1px rgba(0,0,0,.75),0 2px 5px rgba(0,0,0,.5)}.tbtn2:hover{background:#34343a;border:0}
+/* ---------- setup + settings ---------- */
+.setup{grid-template-columns:380px minmax(0,1fr);gap:22px}.setcard{position:sticky;top:12px}
+.settabs{margin-bottom:18px}.setgrid{grid-template-columns:minmax(0,820px)}
+@media(max-width:1280px){.rec2{grid-column:span 12;grid-row:auto}.st2,.ac2,.acad3{grid-column:span 4}.strip-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1100px){.topcta{display:inline-flex}.setup{grid-template-columns:1fr}.setcard{position:static}.tg-l{flex:1 1 100%}.tpair{flex:1 1 220px}.sidecta{margin:6px 16px 8px}}
+@media(max-width:760px){.strip-g{grid-template-columns:1fr}.st2,.ac2,.acad3,.rec2{grid-column:span 12}.settabs{display:flex;overflow-x:auto;flex-wrap:nowrap;width:100%}.settabs button{flex:none}}
+.qp{display:flex;flex-direction:column}.qp .qgrid{flex:1}.qp .qcard{min-height:210px}.moves .mv-empty{grid-column:1/-1;padding:10px;color:var(--tx3)}.rec2 .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
